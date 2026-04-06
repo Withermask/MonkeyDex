@@ -1,0 +1,2574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MonkeyDex</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  :root {
+    --bg: #0a0a12;
+    --surface: #12121e;
+    --surface2: #1a1a2e;
+    --border: #2a2a4a;
+    --accent: #f0c040;
+    --accent2: #e05050;
+    --accent3: #40c080;
+    --text: #e8e4d0;
+    --text2: #8888aa;
+    --hp-green: #44dd44;
+    --hp-yellow: #dddd22;
+    --hp-red: #dd2222;
+    --shadow: 0 0 20px rgba(240,192,64,0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%; background: var(--bg);
+    color: var(--text); font-family: 'VT323', monospace;
+    font-size: 18px; overflow: hidden;
+    image-rendering: pixelated;
+  }
+
+  #app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+  }
+
+  /* TOP BAR */
+  #topbar {
+    height: 44px; background: var(--surface);
+    border-bottom: 2px solid var(--accent);
+    display: flex; align-items: center; padding: 0 12px; gap: 16px;
+    flex-shrink: 0; z-index: 100;
+    box-shadow: 0 2px 16px rgba(240,192,64,0.2);
+  }
+  #topbar .logo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px; color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+    letter-spacing: 2px;
+  }
+  #topbar .stat { color: var(--text2); font-size: 16px; }
+  #topbar .stat span { color: var(--accent); }
+  #topbar .spacer { flex: 1; }
+  .btn {
+    background: var(--surface2); border: 2px solid var(--border);
+    color: var(--text); font-family: 'VT323', monospace; font-size: 18px;
+    padding: 4px 12px; cursor: pointer; transition: all 0.1s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { border-color: var(--accent); color: var(--accent); }
+  .btn.danger { border-color: var(--accent2); color: var(--accent2); }
+  .btn.success { border-color: var(--accent3); color: var(--accent3); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* SCREENS */
+  #screens {
+    flex: 1; overflow: hidden; position: relative;
+  }
+  .screen {
+    position: absolute; inset: 0; overflow-y: auto;
+    display: none; padding: 16px;
+    background: var(--bg);
+  }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* CANVAS SCREENS */
+  .canvas-screen {
+    position: absolute; inset: 0;
+    display: none; align-items: center; justify-content: center;
+    background: var(--bg);
+  }
+  .canvas-screen.active { display: flex; }
+  .canvas-screen canvas { border: 2px solid var(--border); }
+
+  /* HUB */
+  #hub-screen h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px; color: var(--accent);
+    text-align: center; margin-bottom: 20px;
+    text-shadow: 0 0 12px rgba(240,192,64,0.4);
+  }
+  .hub-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    max-width: 700px; margin: 0 auto;
+  }
+  .hub-card {
+    background: var(--surface); border: 2px solid var(--border);
+    padding: 20px 12px; text-align: center; cursor: pointer;
+    transition: all 0.15s; font-size: 16px;
+  }
+  .hub-card:hover { border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(-2px); }
+  .hub-card .icon { font-size: 32px; display: block; margin-bottom: 8px; }
+  .hub-card .name { color: var(--accent); font-size: 15px; }
+  .hub-card .desc { color: var(--text2); font-size: 13px; margin-top: 4px; }
+
+  /* ROSTER */
+  .section-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px; color: var(--accent2);
+    margin-bottom: 12px; letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .monkey-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .monkey-card {
+    background: var(--surface); border: 2px solid var(--border);
+    padding: 10px; cursor: pointer; transition: all 0.12s;
+    position: relative;
+  }
+  .monkey-card:hover { border-color: var(--accent); }
+  .monkey-card.in-party { border-color: var(--accent3); }
+  .monkey-card.dead { opacity: 0.6; border-color: var(--accent2); }
+  .monkey-card .mk-name { font-size: 17px; color: var(--accent); }
+  .monkey-card .mk-meta { font-size: 14px; color: var(--text2); }
+  .monkey-card .mk-gen { position: absolute; top: 6px; right: 8px; font-size: 13px; color: var(--text2); }
+  .monkey-card canvas { display: block; margin: 4px auto; }
+  .monkey-card .mk-shiny { color: gold; font-size: 13px; }
+
+  /* STAT PANEL */
+  .stat-bar { margin: 4px 0; }
+  .stat-bar-label { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 2px; }
+  .stat-bar-track {
+    height: 10px; background: var(--surface2); border: 1px solid var(--border); position: relative;
+  }
+  .stat-bar-fill {
+    height: 100%; background: var(--accent3); transition: width 0.3s;
+    position: absolute; left: 0; top: 0;
+  }
+  .stat-bar-fill.bonus { background: var(--accent); left: auto; }
+
+  /* MOVE MENU */
+  .move-slot {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 10px; margin-bottom: 4px;
+    font-size: 16px; cursor: pointer;
+  }
+  .move-slot:hover { border-color: var(--accent); }
+  .move-slot .type-badge {
+    font-size: 12px; padding: 1px 6px;
+    border: 1px solid currentColor;
+  }
+
+  /* BATTLE UI */
+  #battle-screen {
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    position: absolute; inset: 0; background: var(--bg);
+  }
+  #battle-screen.active { display: flex; }
+  #battle-canvas { border: 2px solid var(--border); }
+  #battle-log {
+    width: 580px; max-width: 100%;
+    background: var(--surface); border: 2px solid var(--border);
+    padding: 8px 12px; height: 60px; overflow-y: auto;
+    font-size: 16px;
+  }
+  #battle-moves {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    width: 580px; max-width: 100%; margin-top: 6px;
+  }
+  #battle-moves .btn { text-align: left; }
+
+  /* SHOP */
+  .shop-item {
+    background: var(--surface); border: 2px solid var(--border);
+    padding: 12px; margin-bottom: 8px; display: flex;
+    align-items: center; justify-content: space-between;
+  }
+  .shop-item.owned { border-color: var(--accent3); }
+  .shop-price { color: var(--accent); }
+
+  /* MODALS */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--surface); border: 2px solid var(--accent);
+    padding: 20px; min-width: 300px; max-width: 90vw;
+    max-height: 80vh; overflow-y: auto;
+    box-shadow: 0 0 40px rgba(240,192,64,0.3);
+  }
+  .modal h2 {
+    font-family: 'Press Start 2P', monospace; font-size: 10px;
+    color: var(--accent); margin-bottom: 16px;
+  }
+
+  /* INPUT */
+  input[type=text], input[type=password] {
+    background: var(--surface2); border: 2px solid var(--border);
+    color: var(--text); font-family: 'VT323', monospace; font-size: 20px;
+    padding: 6px 10px; width: 100%; outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* AUTH SCREEN */
+  #auth-screen {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 100%;
+  }
+  #auth-screen .logo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 18px; color: var(--accent);
+    text-shadow: 0 0 20px var(--accent);
+    margin-bottom: 8px; text-align: center;
+  }
+  #auth-screen .sub {
+    color: var(--text2); font-size: 16px;
+    margin-bottom: 30px; text-align: center;
+  }
+  .auth-box {
+    background: var(--surface); border: 2px solid var(--border);
+    padding: 24px; width: 320px;
+  }
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; color: var(--text2); font-size: 15px; margin-bottom: 4px; }
+  .auth-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .auth-tab { flex: 1; padding: 6px; text-align: center; cursor: pointer; font-family: 'VT323', monospace; font-size: 17px; background: var(--surface2); border: 1px solid var(--border); }
+  .auth-tab.active { border-color: var(--accent); color: var(--accent); }
+  #auth-error { color: var(--accent2); font-size: 15px; min-height: 20px; margin-top: 8px; }
+
+  /* MULTIPLAYER SCREENS */
+  .player-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px;
+    border: 1px solid var(--border); margin-bottom: 4px; background: var(--surface);
+  }
+  .online-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent3); }
+  .trade-card {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 10px; margin-bottom: 8px;
+  }
+
+  /* NOTIFICATION */
+  #notification {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--surface); border: 2px solid var(--accent);
+    padding: 10px 16px; z-index: 999; font-size: 17px;
+    box-shadow: 0 0 20px rgba(240,192,64,0.3);
+    transform: translateX(120%); transition: transform 0.3s;
+    max-width: 300px;
+  }
+  #notification.show { transform: translateX(0); }
+  #notification.error { border-color: var(--accent2); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tab { padding: 6px 16px; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); font-family: 'VT323', monospace; font-size: 17px; }
+  .tab.active { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+
+  /* TYPE COLORS */
+  .type-Normal { color: #c8a858; }
+  .type-Fire { color: #f05030; }
+  .type-Water { color: #6890f0; }
+  .type-Electric { color: #f8d030; }
+  .type-Grass { color: #78c850; }
+  .type-Ice { color: #98d8d8; }
+  .type-Fighting { color: #c03028; }
+  .type-Psychic { color: #f85888; }
+  .type-Rock { color: #b8a038; }
+  .type-Dark { color: #705848; }
+  .type-Air { color: #a890f0; }
+
+  /* MINIGAME */
+  #minigame-canvas { border: 2px solid var(--border); display: block; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* CHAT */
+  #chat-panel {
+    position: fixed; bottom: 0; right: 0; width: 280px;
+    background: var(--surface); border-left: 2px solid var(--border);
+    border-top: 2px solid var(--border); z-index: 150;
+    display: none; flex-direction: column;
+    transition: transform 0.3s;
+  }
+  #chat-panel.open { display: flex; }
+  #chat-header {
+    padding: 6px 10px; background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 15px; cursor: pointer;
+  }
+  #chat-messages {
+    flex: 1; height: 200px; overflow-y: auto;
+    padding: 8px; font-size: 14px;
+  }
+  #chat-input-row {
+    display: flex; border-top: 1px solid var(--border);
+  }
+  #chat-input-row input {
+    flex: 1; font-size: 15px; border: none; border-right: 1px solid var(--border);
+  }
+  #chat-input-row button { padding: 4px 8px; font-size: 14px; }
+  .chat-msg { margin-bottom: 4px; }
+  .chat-msg .from { color: var(--accent); }
+
+  #chat-toggle {
+    position: fixed; bottom: 16px; right: 16px;
+    z-index: 151; display: none;
+  }
+
+  .flex-row { display: flex; gap: 8px; align-items: center; }
+  .flex-col { display: flex; flex-direction: column; gap: 8px; }
+  .spacer { flex: 1; }
+  .text-dim { color: var(--text2); }
+  .text-gold { color: var(--accent); }
+  .text-red { color: var(--accent2); }
+  .text-green { color: var(--accent3); }
+  .mt8 { margin-top: 8px; }
+  .mb8 { margin-bottom: 8px; }
+  .mr8 { margin-right: 8px; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <span class="logo">MONKEYDEX</span>
+    <span class="stat">💰 <span id="tb-money">0</span></span>
+    <span class="stat">⭐ <span id="tb-score">0</span></span>
+    <span class="spacer"></span>
+    <button class="btn" id="tb-online-btn" style="display:none">🟢 Online</button>
+    <button class="btn" id="tb-hub-btn">🏠 Hub</button>
+    <button class="btn" id="tb-user-btn" style="display:none"></button>
+    <button class="btn" id="tb-logout-btn" style="display:none">Logout</button>
+  </div>
+
+  <!-- SCREENS -->
+  <div id="screens">
+
+    <!-- AUTH -->
+    <div class="screen active" id="auth-screen">
+      <div class="logo">🐒 MONKEYDEX</div>
+      <div class="sub">Catch. Train. Battle. Trade.</div>
+      <div class="auth-box">
+        <div class="auth-tabs">
+          <div class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Login</div>
+          <div class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Register</div>
+        </div>
+        <div class="form-row">
+          <label>Username</label>
+          <input type="text" id="auth-username" placeholder="trainer name..." autocomplete="username">
+        </div>
+        <div class="form-row">
+          <label>Password</label>
+          <input type="password" id="auth-password" placeholder="••••••" autocomplete="current-password">
+        </div>
+        <button class="btn primary" id="auth-submit-btn" onclick="authSubmit()" style="width:100%">LOGIN</button>
+        <div id="auth-error"></div>
+        <hr>
+        <button class="btn" onclick="playOffline()" style="width:100%; margin-top:4px; font-size:15px">▶ Play Offline (No Account)</button>
+      </div>
+    </div>
+
+    <!-- HUB -->
+    <div class="screen" id="hub-screen">
+      <h1>⚙ TRAINING FACILITY</h1>
+      <div class="hub-grid">
+        <div class="hub-card" onclick="showScreen('catch-screen')">
+          <span class="icon">🌿</span>
+          <div class="name">CATCH</div>
+          <div class="desc">Find wild monkeys</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('roster-screen')">
+          <span class="icon">📦</span>
+          <div class="name">ROSTER</div>
+          <div class="desc">Manage your team</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('training-screen')">
+          <span class="icon">💪</span>
+          <div class="name">TRAIN</div>
+          <div class="desc">Run minigames</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('moves-screen')">
+          <span class="icon">⚡</span>
+          <div class="name">MOVES</div>
+          <div class="desc">Teach new moves</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('breed-screen')">
+          <span class="icon">🧬</span>
+          <div class="name">BREED</div>
+          <div class="desc">Create offspring</div>
+        </div>
+        <div class="hub-card" onclick="startArena()">
+          <span class="icon">⚔️</span>
+          <div class="name">ARENA</div>
+          <div class="desc">Battle NPC trainers</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('shop-screen')">
+          <span class="icon">🛒</span>
+          <div class="name">SHOP</div>
+          <div class="desc">Buy upgrades</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('graveyard-screen')">
+          <span class="icon">⚰️</span>
+          <div class="name">GRAVEYARD</div>
+          <div class="desc">Fallen warriors</div>
+        </div>
+        <div class="hub-card" onclick="showScreen('multiplayer-screen')" id="hub-mp-card">
+          <span class="icon">🌐</span>
+          <div class="name">ONLINE</div>
+          <div class="desc">Trade &amp; battle players</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CATCH -->
+    <div class="screen" id="catch-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">WILD ENCOUNTER</span>
+      </div>
+      <div id="catch-content" style="max-width:500px; margin:0 auto">
+        <div style="text-align:center; padding: 20px 0;">
+          <canvas id="catch-canvas" width="200" height="160"></canvas>
+          <div id="catch-info" style="margin-top:10px"></div>
+          <div id="catch-actions" style="margin-top:12px; display:flex; gap:8px; justify-content:center"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROSTER -->
+    <div class="screen" id="roster-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">ROSTER</span>
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="rosterTab('party')">Party (<span id="party-count">0</span>/3)</div>
+        <div class="tab" onclick="rosterTab('storage')">Storage (<span id="storage-count">0</span>)</div>
+      </div>
+      <div id="roster-content" class="monkey-grid"></div>
+    </div>
+
+    <!-- MONKEY DETAIL -->
+    <div class="screen" id="detail-screen">
+      <div class="flex-row mb8">
+        <button class="btn" id="detail-back-btn">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px" id="detail-title">MONKEY DETAIL</span>
+      </div>
+      <div id="detail-content" style="max-width:600px"></div>
+    </div>
+
+    <!-- TRAINING -->
+    <div class="screen" id="training-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">TRAINING GYM</span>
+      </div>
+      <div id="training-content">
+        <p class="text-dim">Select a monkey to train:</p>
+        <div id="training-monkey-list" class="monkey-grid" style="margin-top:8px"></div>
+      </div>
+      <div id="minigame-area" style="display:none; flex-direction:column; align-items:center; gap:10px">
+        <div id="mg-title" class="section-title"></div>
+        <canvas id="minigame-canvas" width="400" height="280"></canvas>
+        <div id="mg-info" style="font-size:18px; width:400px; text-align:center"></div>
+        <button class="btn danger" id="mg-exit-btn" onclick="exitMinigame()">Exit Training</button>
+      </div>
+    </div>
+
+    <!-- MOVES -->
+    <div class="screen" id="moves-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">MOVE MENU</span>
+      </div>
+      <div id="moves-select-monkey">
+        <p class="text-dim">Select a monkey to edit moves:</p>
+        <div id="moves-monkey-list" class="monkey-grid" style="margin-top:8px"></div>
+      </div>
+      <div id="moves-editor" style="display:none">
+        <div class="flex-row mb8">
+          <button class="btn" onclick="exitMoveEditor()">← Select Different</button>
+          <span id="moves-monkey-name" class="text-gold" style="font-size:20px"></span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px">
+          <div>
+            <div class="section-title">CURRENT MOVES (click to remove)</div>
+            <div id="current-moves"></div>
+          </div>
+          <div>
+            <div class="section-title">AVAILABLE MOVES (click to add)</div>
+            <div class="tabs" id="move-type-tabs" style="flex-wrap:wrap; gap:2px"></div>
+            <div id="available-moves" style="max-height:300px; overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BREED -->
+    <div class="screen" id="breed-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">BREEDING LAB</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr auto 1fr; gap:12px; align-items:start; max-width:700px">
+        <div>
+          <div class="section-title">♂ MALE</div>
+          <div id="breed-male-slot">
+            <button class="btn" onclick="breedSelectParent('male')">Select Male...</button>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:center; padding-top:40px; font-size:32px">💕</div>
+        <div>
+          <div class="section-title">♀ FEMALE</div>
+          <div id="breed-female-slot">
+            <button class="btn" onclick="breedSelectParent('female')">Select Female...</button>
+          </div>
+        </div>
+      </div>
+      <div id="breed-preview" style="margin-top:16px"></div>
+      <button class="btn success" id="breed-btn" onclick="doBreed()" style="margin-top:12px" disabled>🧬 BREED</button>
+    </div>
+
+    <!-- SHOP -->
+    <div class="screen" id="shop-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">SHOP</span>
+        <span style="margin-left:auto" class="text-gold">💰 <span id="shop-money-display">0</span></span>
+      </div>
+      <div id="shop-items"></div>
+    </div>
+
+    <!-- GRAVEYARD -->
+    <div class="screen" id="graveyard-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">GRAVEYARD</span>
+      </div>
+      <div id="graveyard-content" class="monkey-grid"></div>
+    </div>
+
+    <!-- MULTIPLAYER -->
+    <div class="screen" id="multiplayer-screen">
+      <div class="flex-row mb8">
+        <button class="btn" onclick="showScreen('hub-screen')">← Back</button>
+        <span class="section-title" style="margin:0 0 0 8px">ONLINE</span>
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="mpTab('online')">Online Players</div>
+        <div class="tab" onclick="mpTab('trades')">Trades</div>
+        <div class="tab" onclick="mpTab('leaderboard')">Leaderboard</div>
+      </div>
+      <div id="mp-content"></div>
+    </div>
+
+    <!-- BATTLE -->
+    <div id="battle-screen">
+      <div style="width:580px; max-width:100%; display:flex; justify-content:space-between; margin-bottom:4px; font-size:15px">
+        <span id="battle-enemy-info"></span>
+        <span id="battle-player-info"></span>
+      </div>
+      <canvas id="battle-canvas" width="580" height="240"></canvas>
+      <div id="battle-log"></div>
+      <div id="battle-moves"></div>
+      <div id="battle-switch-row" style="margin-top:6px; display:none">
+        <div class="section-title">SWITCH TO:</div>
+        <div id="battle-switch-options" style="display:flex; gap:6px;"></div>
+      </div>
+      <button class="btn" id="battle-switch-btn" onclick="showBattleSwitch()" style="margin-top:4px">⇄ Switch Monkey</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="name-modal">
+  <div class="modal">
+    <h2>NAME YOUR MONKEY</h2>
+    <canvas id="name-modal-canvas" width="120" height="100" style="display:block; margin:0 auto 12px"></canvas>
+    <div id="name-modal-info" style="margin-bottom:12px; font-size:16px; color:var(--text2); text-align:center"></div>
+    <div class="form-row">
+      <label>Name</label>
+      <input type="text" id="name-input" maxlength="20" placeholder="enter name...">
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px">
+      <button class="btn success" onclick="confirmCatch()" style="flex:1">✓ CATCH</button>
+      <button class="btn danger" onclick="closeModal('name-modal')" style="flex:1">✗ Release</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="breed-select-modal">
+  <div class="modal">
+    <h2 id="breed-select-title">SELECT MONKEY</h2>
+    <div id="breed-select-list" class="monkey-grid" style="max-height:60vh; overflow-y:auto"></div>
+    <button class="btn danger" onclick="closeModal('breed-select-modal')" style="margin-top:8px">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="breed-result-modal">
+  <div class="modal" style="text-align:center">
+    <h2>NEW MONKEY BORN!</h2>
+    <canvas id="breed-result-canvas" width="120" height="100" style="display:block; margin:0 auto 12px"></canvas>
+    <div id="breed-result-info" style="margin-bottom:12px; font-size:16px"></div>
+    <div class="form-row">
+      <label>Name</label>
+      <input type="text" id="breed-name-input" maxlength="20" placeholder="name the offspring...">
+    </div>
+    <button class="btn success" onclick="confirmBreed()" style="margin-top:8px">🐒 KEEP</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="trade-modal">
+  <div class="modal">
+    <h2>TRADE OFFER</h2>
+    <div id="trade-modal-content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="battle-challenge-modal">
+  <div class="modal" style="text-align:center">
+    <h2>BATTLE CHALLENGE!</h2>
+    <div id="challenge-from" style="font-size:20px; margin-bottom:12px"></div>
+    <div style="display:flex; gap:8px">
+      <button class="btn success" id="accept-challenge-btn" style="flex:1">⚔️ ACCEPT</button>
+      <button class="btn danger" onclick="declineChallenge()" style="flex:1">✗ DECLINE</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div id="notification"></div>
+
+<!-- CHAT -->
+<button class="btn primary" id="chat-toggle" onclick="toggleChat()">💬 Chat</button>
+<div id="chat-panel">
+  <div id="chat-header" onclick="toggleChat()">
+    <span>💬 GLOBAL CHAT</span><span>✕</span>
+  </div>
+  <div id="chat-messages"></div>
+  <div id="chat-input-row">
+    <input type="text" id="chat-input" placeholder="say something..." maxlength="200" onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="btn" onclick="sendChat()">▶</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CONSTANTS & DATA
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const SERVER_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? `http://${window.location.host}`
+  : 'https://YOUR-SERVER-URL.onrender.com'; // Replace with your deployed server URL
+
+const WS_URL = SERVER_URL.replace('http', 'ws');
+
+const BREEDS = [
+  { name:'Ironback',   bodyColor:'#3a3a3a', plus:'strength', minus:'speed'   },
+  { name:'Swiftclaw',  bodyColor:'#3060b0', plus:'speed',    minus:'strength' },
+  { name:'Stonehide',  bodyColor:'#446644', plus:'defense',  minus:'vitality' },
+  { name:'Rushblood',  bodyColor:'#aa2222', plus:'vitality', minus:'defense'  },
+  { name:'Brawler',    bodyColor:'#cc6622', plus:'strength', minus:'defense'  },
+  { name:'Flicktail',  bodyColor:'#229988', plus:'speed',    minus:'vitality' },
+  { name:'Ironveil',   bodyColor:'#5b3080', plus:'defense',  minus:'strength' },
+  { name:'Heartroot',  bodyColor:'#2a6040', plus:'vitality', minus:'speed'    },
+];
+
+const TYPES = [
+  { name:'Normal',   chestColor:'#d4a870', dominant:true  },
+  { name:'Fire',     chestColor:'#f05830', dominant:true  },
+  { name:'Water',    chestColor:'#5090f0', dominant:true  },
+  { name:'Electric', chestColor:'#f8d020', dominant:true  },
+  { name:'Grass',    chestColor:'#68c840', dominant:true  },
+  { name:'Ice',      chestColor:'#88e0e0', dominant:true  },
+  { name:'Fighting', chestColor:'#e840a0', dominant:true  },
+  { name:'Psychic',  chestColor:'#c888e0', dominant:false },
+  { name:'Rock',     chestColor:'#b0904c', dominant:true  },
+  { name:'Dark',     chestColor:'#505050', dominant:false },
+  { name:'Air',      chestColor:'#f0f0f0', dominant:true  },
+];
+
+const TYPE_CHART = {
+  Fire:     { strong:['Grass','Ice'],          weak:['Water','Rock']       },
+  Water:    { strong:['Fire','Rock'],           weak:['Electric','Grass']   },
+  Electric: { strong:['Water','Air'],           weak:['Rock','Grass']       },
+  Grass:    { strong:['Water','Rock'],          weak:['Fire','Ice']         },
+  Ice:      { strong:['Grass','Air'],           weak:['Fire','Fighting']    },
+  Fighting: { strong:['Normal','Rock','Dark'],  weak:['Air','Psychic']      },
+  Psychic:  { strong:['Fighting','Dark'],       weak:['Dark','Air']         },
+  Rock:     { strong:['Fire','Ice','Air'],      weak:['Water','Grass']      },
+  Dark:     { strong:['Psychic'],              weak:['Fighting']            },
+  Air:      { strong:['Fighting','Grass'],      weak:['Electric','Ice']     },
+  Normal:   { strong:[],                        weak:['Fighting']           },
+};
+
+const MOVES_DATA = {
+  // Typeless
+  Scratch:      { type:'Typeless', power:30, acc:100, effect:null, desc:'Low damage, high accuracy' },
+  Slam:         { type:'Typeless', power:50, acc:90,  effect:null, desc:'Medium damage' },
+  Headbutt:     { type:'Typeless', power:50, acc:90,  effect:'stun10', desc:'Chance to stun' },
+  Bite:         { type:'Typeless', power:50, acc:90,  effect:'ignore10def', desc:'Ignores 10% defense' },
+  'Fury Swipes':{ type:'Typeless', power:18, acc:90,  effect:'multi', desc:'Hits 2-5 times' },
+  'Body Slam':  { type:'Typeless', power:50, acc:90,  effect:'para10', desc:'Chance to paralyze' },
+  Tackle:       { type:'Typeless', power:25, acc:100, effect:'alwayshit', desc:'Always hits' },
+  Thrash:       { type:'Typeless', power:75, acc:95,  effect:'recoil15', desc:'User takes recoil' },
+  Bind:         { type:'Typeless', power:30, acc:90,  effect:'bind', desc:'Foe loses next turn' },
+  'Seismic Toss':{ type:'Typeless', power:0, acc:100, effect:'seismic', desc:'Damage = user Vitality' },
+  // Fire
+  Ember:        { type:'Fire', power:35, acc:100, effect:null, desc:'Basic fire' },
+  'Flame Wheel':{ type:'Fire', power:55, acc:95, effect:null, desc:'Fire wheel' },
+  'Fire Fang':  { type:'Fire', power:50, acc:90, effect:'burn', desc:'Chance to burn: -2 Strength' },
+  Flamethrower: { type:'Fire', power:70, acc:95, effect:null, desc:'Classic fire' },
+  Overheat:     { type:'Fire', power:110, acc:90, effect:'selfstr5', desc:'Very high damage, -5 Str next turn' },
+  // Water
+  'Water Gun':  { type:'Water', power:35, acc:100, effect:null, desc:'Basic water' },
+  'Aqua Jet':   { type:'Water', power:40, acc:100, effect:'priority', desc:'Always goes first' },
+  'Bubble Beam':{ type:'Water', power:50, acc:95, effect:'slow', desc:'Chance to -2 Speed' },
+  Surf:         { type:'Water', power:60, acc:95, effect:'splash', desc:'Hits all enemies' },
+  'Hydro Pump': { type:'Water', power:110, acc:80, effect:null, desc:'Very high damage, lower accuracy' },
+  // Electric
+  Spark:        { type:'Electric', power:35, acc:100, effect:null, desc:'Basic electric' },
+  'Thunder Shock':{ type:'Electric', power:45, acc:100, effect:null, desc:'Zap' },
+  'Volt Tackle':{ type:'Electric', power:80, acc:95, effect:'recoil25', desc:'High recoil' },
+  'Zap Cannon': { type:'Electric', power:60, acc:80, effect:'para', desc:'Chance to paralyze' },
+  Thunder:      { type:'Electric', power:110, acc:75, effect:null, desc:'Very high, lower accuracy' },
+  // Grass
+  'Vine Whip':  { type:'Grass', power:35, acc:100, effect:null, desc:'Basic grass' },
+  'Razor Leaf': { type:'Grass', power:55, acc:95, effect:'crit', desc:'High crit chance' },
+  'Seed Bomb':  { type:'Grass', power:55, acc:95, effect:null, desc:'Exploding seed' },
+  'Leaf Blade': { type:'Grass', power:70, acc:95, effect:'crit', desc:'Sharp leaf' },
+  'Solar Beam': { type:'Grass', power:110, acc:95, effect:'charge', desc:'Charge one turn, then fire' },
+  // Ice
+  'Frost Bite': { type:'Ice', power:35, acc:100, effect:null, desc:'Basic ice' },
+  'Ice Shard':  { type:'Ice', power:40, acc:100, effect:'priority', desc:'Always goes first' },
+  'Blizzard Breath':{ type:'Ice', power:65, acc:80, effect:'freeze', desc:'Chance to freeze' },
+  'Ice Beam':   { type:'Ice', power:75, acc:95, effect:null, desc:'Ice beam' },
+  Avalanche:    { type:'Ice', power:80, acc:95, effect:'avalanche', desc:'User takes half first' },
+  // Fighting
+  Jab:          { type:'Fighting', power:35, acc:100, effect:null, desc:'Quick jab' },
+  'Cross Chop': { type:'Fighting', power:65, acc:90, effect:'crit', desc:'High crit' },
+  'Power Punch':{ type:'Fighting', power:65, acc:90, effect:'ignore20def', desc:'Ignores 20% defense' },
+  Submission:   { type:'Fighting', power:80, acc:90, effect:'recoil25', desc:'Recoil damage' },
+  'Close Combat':{ type:'Fighting', power:110, acc:95, effect:'selfdef3', desc:'Very high, -3 Defense next turn' },
+  // Psychic
+  Confusion:    { type:'Psychic', power:35, acc:100, effect:null, desc:'Basic psychic' },
+  'Mind Pulse': { type:'Psychic', power:50, acc:95, effect:null, desc:'Pulse attack' },
+  Psybeam:      { type:'Psychic', power:55, acc:90, effect:'confuse', desc:'Chance to confuse' },
+  'Psychic Blast':{ type:'Psychic', power:80, acc:90, effect:null, desc:'Powerful psychic' },
+  'Future Sight':{ type:'Psychic', power:90, acc:95, effect:'future', desc:'Lands two turns later' },
+  // Rock
+  'Rock Throw': { type:'Rock', power:35, acc:95, effect:null, desc:'Basic rock' },
+  Rollout:      { type:'Rock', power:30, acc:95, effect:'rollout', desc:'Doubles each use' },
+  'Rock Slide': { type:'Rock', power:60, acc:90, effect:'flinch', desc:'Chance to flinch' },
+  'Stone Edge': { type:'Rock', power:80, acc:85, effect:'crit', desc:'High crit' },
+  'Rock Wrecker':{ type:'Rock', power:110, acc:90, effect:'recharge', desc:'User skips next turn' },
+  // Dark
+  'Sneak Strike':{ type:'Dark', power:40, acc:100, effect:'priority', desc:'Always goes first' },
+  'Feint Attack':{ type:'Dark', power:50, acc:100, effect:'alwayshit', desc:'Never misses' },
+  'Night Slash': { type:'Dark', power:65, acc:95, effect:'crit', desc:'High crit' },
+  'Shadow Claw': { type:'Dark', power:65, acc:95, effect:null, desc:'Dark slash' },
+  'Foul Play':   { type:'Dark', power:65, acc:95, effect:'foulplay', desc:"Uses foe's Strength" },
+  // Air
+  Gust:         { type:'Air', power:35, acc:100, effect:null, desc:'Basic air' },
+  'Wing Buffet':{ type:'Air', power:50, acc:95, effect:null, desc:'Wing strike' },
+  'Aerial Ace': { type:'Air', power:55, acc:100, effect:'alwayshit', desc:'Never misses' },
+  'Air Slash':  { type:'Air', power:65, acc:90, effect:'flinch', desc:'Chance to flinch' },
+  Hurricane:    { type:'Air', power:110, acc:75, effect:null, desc:'Very high, lower accuracy' },
+  // Stat Boosters
+  Flex:         { type:'Boost', power:0, acc:100, effect:'str+3', desc:'+3 Strength this battle' },
+  'Tighten Up': { type:'Boost', power:0, acc:100, effect:'def+3', desc:'+3 Defense this battle' },
+  Adrenaline:   { type:'Boost', power:0, acc:100, effect:'spd+3', desc:'+3 Speed this battle' },
+  'Deep Breath':{ type:'Boost', power:0, acc:100, effect:'heal3vit', desc:'Heal 3× Vitality HP' },
+  'War Cry':    { type:'Boost', power:0, acc:100, effect:'str+5def-2', desc:'+5 Str, -2 Def' },
+  'Iron Skin':  { type:'Boost', power:0, acc:100, effect:'def+5spd-2', desc:'+5 Def, -2 Spd' },
+  Overdrive:    { type:'Boost', power:0, acc:100, effect:'spd+5str-2', desc:'+5 Spd, -2 Str' },
+  Endure:       { type:'Boost', power:0, acc:100, effect:'endure', desc:'Survive next hit at 1 HP' },
+  Focus:        { type:'Boost', power:0, acc:100, effect:'focus', desc:'Next move deals 1.5× damage' },
+  Taunt:        { type:'Boost', power:0, acc:100, effect:'taunt', desc:'Forces foe to use damage move' },
+};
+
+const SHOP_ITEMS = [
+  { id:'mut1', name:'Mutation Booster Lv.1', desc:'Mutation range ±2', cost:200, effect:'mut2', requires:null },
+  { id:'mut2', name:'Mutation Booster Lv.2', desc:'Mutation range ±3', cost:500, effect:'mut3', requires:'mut1' },
+  { id:'mut3', name:'Mutation Booster Lv.3', desc:'Mutation range ±4', cost:1000, effect:'mut4', requires:'mut2' },
+  { id:'mut4', name:'Mutation Booster Lv.4', desc:'Mutation range ±5', cost:2000, effect:'mut5', requires:'mut3' },
+  { id:'scout1', name:'Wild Scout Lv.1', desc:'Better wild monkey stats (+2 min)', cost:300, effect:'scout1', requires:null },
+  { id:'scout2', name:'Wild Scout Lv.2', desc:'Even better wild stats (+4 min)', cost:800, effect:'scout2', requires:'scout1' },
+  { id:'trainer1', name:'Expert Trainer', desc:'Training minigames award +1 bonus stat', cost:600, effect:'trainer1', requires:null },
+];
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let GS = {
+  money: 100, score: 0,
+  monkeys: [], party: [], graveyard: [],
+  shopUpgrades: {},
+  nextId: 1,
+};
+
+let currentUser = null; // { userId, username, token }
+let ws = null;
+let pendingChallengeId = null;
+let offlineMode = false;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function saveLocal() {
+  localStorage.setItem('monkeydex_gs', JSON.stringify(GS));
+  if (currentUser) localStorage.setItem('monkeydex_user', JSON.stringify(currentUser));
+}
+
+function loadLocal() {
+  const s = localStorage.getItem('monkeydex_gs');
+  if (s) { try { GS = { ...GS, ...JSON.parse(s) }; } catch {} }
+}
+
+function saveToCloud() {
+  if (!currentUser || offlineMode) return;
+  fetch(SERVER_URL + '/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentUser.token },
+    body: JSON.stringify({ monkeys: GS.monkeys, party: GS.party, graveyard: GS.graveyard, shopUpgrades: GS.shopUpgrades, score: GS.score, money: GS.money })
+  }).catch(() => {});
+}
+
+async function loadFromCloud() {
+  if (!currentUser) return;
+  try {
+    const r = await fetch(SERVER_URL + '/api/save', { headers: { 'Authorization': 'Bearer ' + currentUser.token } });
+    if (!r.ok) return;
+    const data = await r.json();
+    // Merge: take whichever has higher score
+    if ((data.score || 0) >= (GS.score || 0)) {
+      GS.monkeys = data.monkeys || [];
+      GS.party = data.party || [];
+      GS.graveyard = data.graveyard || [];
+      GS.shopUpgrades = data.shopUpgrades || {};
+      GS.score = data.score || 0;
+      GS.money = data.money || 100;
+      saveLocal();
+    }
+  } catch {}
+}
+
+// Auto-save
+setInterval(() => { saveLocal(); saveToCloud(); }, 15000);
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let authMode = 'login';
+function switchAuthTab(mode) {
+  authMode = mode;
+  document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+  document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+  document.getElementById('auth-submit-btn').textContent = mode === 'login' ? 'LOGIN' : 'REGISTER';
+}
+
+async function authSubmit() {
+  const username = document.getElementById('auth-username').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  errEl.textContent = '';
+  if (!username || !password) { errEl.textContent = 'Fill in all fields'; return; }
+  const btn = document.getElementById('auth-submit-btn');
+  btn.disabled = true; btn.textContent = '...';
+  try {
+    const r = await fetch(`${SERVER_URL}/api/${authMode}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await r.json();
+    if (!r.ok) { errEl.textContent = data.error || 'Error'; btn.disabled = false; btn.textContent = authMode.toUpperCase(); return; }
+    currentUser = { userId: data.userId, username: data.username, token: data.token };
+    localStorage.setItem('monkeydex_user', JSON.stringify(currentUser));
+    await loadFromCloud();
+    onLoggedIn();
+  } catch (e) {
+    errEl.textContent = 'Server unreachable — playing offline';
+    playOffline();
+  }
+  btn.disabled = false;
+  btn.textContent = authMode.toUpperCase();
+}
+
+function playOffline() {
+  offlineMode = true;
+  loadLocal();
+  onLoggedIn();
+}
+
+function onLoggedIn() {
+  updateTopbar();
+  showScreen('hub-screen');
+  document.getElementById('tb-user-btn').style.display = '';
+  document.getElementById('tb-user-btn').textContent = currentUser ? `👤 ${currentUser.username}` : '👤 Offline';
+  document.getElementById('tb-logout-btn').style.display = '';
+  if (currentUser && !offlineMode) {
+    connectWebSocket();
+    document.getElementById('tb-online-btn').style.display = '';
+    document.getElementById('chat-toggle').style.display = '';
+  }
+}
+
+function logout() {
+  currentUser = null; offlineMode = false;
+  if (ws) { ws.close(); ws = null; }
+  document.getElementById('chat-toggle').style.display = 'none';
+  document.getElementById('chat-panel').classList.remove('open');
+  document.getElementById('tb-user-btn').style.display = 'none';
+  document.getElementById('tb-logout-btn').style.display = 'none';
+  document.getElementById('tb-online-btn').style.display = 'none';
+  showScreen('auth-screen');
+}
+document.getElementById('tb-logout-btn').onclick = logout;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// WEBSOCKET
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function connectWebSocket() {
+  if (!currentUser) return;
+  try {
+    ws = new WebSocket(WS_URL.replace('http://', 'ws://').replace('https://', 'wss://'));
+    ws.onopen = () => { ws.send(JSON.stringify({ type: 'auth', token: currentUser.token })); };
+    ws.onmessage = (e) => { try { handleWsMessage(JSON.parse(e.data)); } catch {} };
+    ws.onerror = () => {};
+    ws.onclose = () => { ws = null; setTimeout(() => { if (currentUser && !offlineMode) connectWebSocket(); }, 5000); };
+  } catch {}
+}
+
+function handleWsMessage(msg) {
+  switch (msg.type) {
+    case 'trade_offer':
+      showNotification(`🔄 Trade offer from ${msg.trade.senderUsername}!`);
+      break;
+    case 'trade_completed':
+      showNotification(`✅ ${msg.message}`);
+      loadFromCloud();
+      break;
+    case 'trade_declined':
+      showNotification(`❌ Trade declined`, true);
+      break;
+    case 'battle_challenge':
+      pendingChallengeId = msg.battleId;
+      document.getElementById('challenge-from').textContent = `${msg.from} challenges you to battle!`;
+      document.getElementById('accept-challenge-btn').onclick = () => acceptChallenge(msg.battleId, msg.from);
+      openModal('battle-challenge-modal');
+      break;
+    case 'battle_start':
+      closeModal('battle-challenge-modal');
+      showNotification(`⚔️ Battle with ${msg.opponent} starting!`);
+      startPvpBattle(msg.battleId, msg.opponent, false);
+      break;
+    case 'battle_move':
+      handlePvpOpponentMove(msg);
+      break;
+    case 'battle_end':
+      handlePvpBattleEnd(msg);
+      break;
+    case 'chat':
+      appendChat(msg.username, msg.message);
+      break;
+    case 'player_online':
+      showNotification(`🟢 ${msg.username} came online`);
+      break;
+  }
+}
+
+function sendWs(msg) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function showScreen(id) {
+  document.querySelectorAll('.screen, #battle-screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) { el.classList.add('active'); }
+  // Refresh content
+  if (id === 'roster-screen') renderRoster('party');
+  if (id === 'training-screen') renderTrainingList();
+  if (id === 'moves-screen') renderMoveMonkeyList();
+  if (id === 'breed-screen') renderBreedScreen();
+  if (id === 'shop-screen') renderShop();
+  if (id === 'graveyard-screen') renderGraveyard();
+  if (id === 'catch-screen') generateWildMonkey();
+  if (id === 'multiplayer-screen') { if (!currentUser) { showNotification('Login to use multiplayer', true); showScreen('hub-screen'); return; } mpTab('online'); }
+}
+
+document.getElementById('tb-hub-btn').onclick = () => {
+  battleActive = false;
+  showScreen('hub-screen');
+};
+
+function updateTopbar() {
+  document.getElementById('tb-money').textContent = GS.money;
+  document.getElementById('tb-score').textContent = GS.score;
+}
+
+let notifTimer;
+function showNotification(msg, isError = false) {
+  const el = document.getElementById('notification');
+  el.textContent = msg;
+  el.className = isError ? 'error' : '';
+  el.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function rosterTab(tab) {
+  document.querySelectorAll('#roster-screen .tab').forEach((t, i) => t.classList.toggle('active', i === (tab === 'party' ? 0 : 1)));
+  renderRoster(tab);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MONKEY GENERATION & RENDERING
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function rnd(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
+
+function generateMonkey(opts = {}) {
+  const breedIdx = opts.breedIdx !== undefined ? opts.breedIdx : rnd(0, BREEDS.length - 1);
+  const breed = BREEDS[breedIdx];
+  const typeIdx = opts.typeIdx !== undefined ? opts.typeIdx : rnd(0, TYPES.length - 1);
+
+  const minStat = GS.shopUpgrades['scout2'] ? 5 : GS.shopUpgrades['scout1'] ? 3 : 1;
+  const baseStats = {
+    strength: clamp(rnd(minStat, 25) + (breed.plus === 'strength' ? 5 : breed.minus === 'strength' ? -5 : 0), 1, 25),
+    speed:    clamp(rnd(minStat, 25) + (breed.plus === 'speed'    ? 5 : breed.minus === 'speed'    ? -5 : 0), 1, 25),
+    defense:  clamp(rnd(minStat, 25) + (breed.plus === 'defense'  ? 5 : breed.minus === 'defense'  ? -5 : 0), 1, 25),
+    vitality: clamp(rnd(minStat, 25) + (breed.plus === 'vitality' ? 5 : breed.minus === 'vitality' ? -5 : 0), 1, 25),
+  };
+
+  // Shiny
+  const shinyRoll = Math.random();
+  let shinyGene = 'none';
+  if (shinyRoll < 0.01) shinyGene = 'shiny';
+  else if (shinyRoll < 0.08) shinyGene = 'carrier';
+
+  // Hidden type gene
+  const hiddenTypeIdx = rnd(0, TYPES.length - 1);
+
+  const gender = Math.random() < 0.5 ? 'male' : 'female';
+
+  return {
+    id: 'mk_' + (GS.nextId++),
+    name: 'Wild ' + breed.name,
+    gender,
+    generation: 1,
+    breedIdx,
+    typeIdx,
+    hiddenTypeIdx,
+    shinyGene,
+    baseStats,
+    trainingBonuses: { strength:0, speed:0, defense:0, vitality:0 },
+    moves: [],
+    status: 'alive',
+  };
+}
+
+function getBodyColor(monkey) {
+  const breed = BREEDS[monkey.breedIdx];
+  if (monkey.shinyGene === 'shiny') return TYPES[monkey.typeIdx].chestColor;
+  return breed.bodyColor;
+}
+
+function getChestColor(monkey) {
+  if (monkey.shinyGene === 'shiny') return BREEDS[monkey.breedIdx].bodyColor;
+  return TYPES[monkey.typeIdx].chestColor;
+}
+
+function drawMonkey(ctx, x, y, monkey, scale = 1) {
+  const bc = getBodyColor(monkey);
+  const cc = getChestColor(monkey);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Body
+  ctx.fillStyle = bc;
+  ctx.beginPath(); ctx.ellipse(0, 10, 22, 26, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Chest/belly
+  ctx.fillStyle = cc;
+  ctx.beginPath(); ctx.ellipse(0, 14, 13, 16, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Head
+  ctx.fillStyle = bc;
+  ctx.beginPath(); ctx.arc(0, -16, 18, 0, Math.PI * 2); ctx.fill();
+
+  // Face
+  ctx.fillStyle = cc;
+  ctx.beginPath(); ctx.ellipse(0, -13, 12, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Eyes
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-6, -19, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -19, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(-6, -18, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -18, 3, 0, Math.PI * 2); ctx.fill();
+
+  // Nostrils
+  ctx.fillStyle = bc;
+  ctx.beginPath(); ctx.arc(-2, -11, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(2, -11, 1.5, 0, Math.PI * 2); ctx.fill();
+
+  // Ears
+  ctx.fillStyle = bc;
+  ctx.beginPath(); ctx.arc(-17, -20, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(17, -20, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = cc;
+  ctx.beginPath(); ctx.arc(-17, -20, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(17, -20, 4, 0, Math.PI * 2); ctx.fill();
+
+  // Arms
+  ctx.fillStyle = bc;
+  ctx.beginPath(); ctx.ellipse(-28, 8, 8, 16, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(28, 8, 8, 16, 0.3, 0, Math.PI * 2); ctx.fill();
+
+  // Legs
+  ctx.beginPath(); ctx.ellipse(-12, 34, 8, 12, 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(12, 34, 8, 12, -0.1, 0, Math.PI * 2); ctx.fill();
+
+  // Tail
+  ctx.strokeStyle = bc; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(20, 20); ctx.bezierCurveTo(40, 10, 50, -10, 35, -20); ctx.stroke();
+
+  // Shiny sparkle
+  if (monkey.shinyGene === 'shiny') {
+    ctx.fillStyle = 'gold'; ctx.font = 'bold 12px serif';
+    ctx.fillText('✦', 22, -28);
+  }
+
+  // Gender symbol
+  if (monkey.gender === 'male') {
+    ctx.fillStyle = '#5599ff'; ctx.font = 'bold 13px serif';
+    ctx.fillText('♂', 14, -30);
+  } else {
+    ctx.fillStyle = '#ff88cc'; ctx.font = 'bold 13px serif';
+    ctx.fillText('♀', 14, -30);
+  }
+
+  ctx.restore();
+}
+
+function makeMonkeyCanvas(monkey, w = 80, h = 80) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  drawMonkey(ctx, w/2, h/2 + 8, monkey, w / 90);
+  return c;
+}
+
+function statTotal(monkey, stat) {
+  return (monkey.baseStats[stat] || 0) + (monkey.trainingBonuses[stat] || 0);
+}
+
+function monkeyMaxHP(monkey) {
+  return (statTotal(monkey, 'vitality') * 4) + 20;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CATCHING
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let wildMonkey = null;
+
+function generateWildMonkey() {
+  wildMonkey = generateMonkey();
+  const canvas = document.getElementById('catch-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(30,40,20,0.3)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawMonkey(ctx, 100, 100, wildMonkey, 1.2);
+
+  const breed = BREEDS[wildMonkey.breedIdx];
+  const type = TYPES[wildMonkey.typeIdx];
+  const info = document.getElementById('catch-info');
+  info.innerHTML = `
+    <div class="text-gold" style="font-size:22px">${breed.name} <span class="type-${type.name}">[${type.name}]</span></div>
+    <div class="text-dim" style="font-size:15px">
+      STR:${wildMonkey.baseStats.strength} SPD:${wildMonkey.baseStats.speed}
+      DEF:${wildMonkey.baseStats.defense} VIT:${wildMonkey.baseStats.vitality}
+    </div>
+    <div style="font-size:15px">${wildMonkey.gender === 'male' ? '♂ <span style="color:#5599ff">Male</span>' : '♀ <span style="color:#ff88cc">Female</span>'}
+      ${wildMonkey.shinyGene === 'shiny' ? ' ✦ <span style="color:gold">SHINY!</span>' : wildMonkey.shinyGene === 'carrier' ? ' • Carrier' : ''}
+    </div>`;
+
+  const actions = document.getElementById('catch-actions');
+  actions.innerHTML = '';
+  const catchBtn = document.createElement('button');
+  catchBtn.className = 'btn success'; catchBtn.textContent = '🎯 CATCH';
+  catchBtn.onclick = startCatch;
+  const fleeBtn = document.createElement('button');
+  fleeBtn.className = 'btn'; fleeBtn.textContent = '↩ Flee';
+  fleeBtn.onclick = generateWildMonkey;
+  actions.appendChild(catchBtn); actions.appendChild(fleeBtn);
+}
+
+function startCatch() {
+  // Show naming modal
+  const mc = document.getElementById('name-modal-canvas');
+  const ctx = mc.getContext('2d');
+  ctx.clearRect(0, 0, mc.width, mc.height);
+  drawMonkey(ctx, 60, 60, wildMonkey, 0.9);
+  const breed = BREEDS[wildMonkey.breedIdx];
+  const type = TYPES[wildMonkey.typeIdx];
+  document.getElementById('name-modal-info').innerHTML =
+    `${breed.name} · <span class="type-${type.name}">${type.name}</span> · ${wildMonkey.gender === 'male' ? '♂' : '♀'}
+    ${wildMonkey.shinyGene === 'shiny' ? ' · <span style="color:gold">✦SHINY</span>' : ''}`;
+  document.getElementById('name-input').value = breed.name;
+  openModal('name-modal');
+}
+
+function confirmCatch() {
+  const name = document.getElementById('name-input').value.trim() || BREEDS[wildMonkey.breedIdx].name;
+  wildMonkey.name = name;
+  GS.monkeys.push(wildMonkey);
+  saveLocal();
+  closeModal('name-modal');
+  showNotification(`✅ ${name} caught!`);
+  generateWildMonkey();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ROSTER
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderRoster(tab) {
+  document.getElementById('party-count').textContent = GS.party.length;
+  document.getElementById('storage-count').textContent = GS.monkeys.filter(m => !GS.party.includes(m.id)).length;
+  document.querySelectorAll('#roster-screen .tab').forEach((t, i) => t.classList.toggle('active', i === (tab === 'party' ? 0 : 1)));
+
+  const list = tab === 'party'
+    ? GS.monkeys.filter(m => GS.party.includes(m.id))
+    : GS.monkeys.filter(m => !GS.party.includes(m.id));
+
+  const container = document.getElementById('roster-content');
+  container.innerHTML = '';
+  list.forEach(mk => container.appendChild(makeMonkeyCard(mk, tab)));
+}
+
+function makeMonkeyCard(mk, context = '') {
+  const div = document.createElement('div');
+  div.className = 'monkey-card' + (GS.party.includes(mk.id) ? ' in-party' : '') + (mk.status === 'dead' ? ' dead' : '');
+  const breed = BREEDS[mk.breedIdx]; const type = TYPES[mk.typeIdx];
+  const c = makeMonkeyCanvas(mk, 80, 72);
+  div.appendChild(c);
+  div.innerHTML += `
+    <div class="mk-name">${mk.name}</div>
+    <div class="mk-gen">Gen ${mk.generation}</div>
+    <div class="mk-meta">${breed.name} · <span class="type-${type.name}">${type.name}</span></div>
+    <div class="mk-meta">${mk.gender === 'male' ? '<span style="color:#5599ff">♂ Male</span>' : '<span style="color:#ff88cc">♀ Female</span>'}
+      ${mk.shinyGene === 'shiny' ? ' <span class="mk-shiny">✦Shiny</span>' : mk.shinyGene === 'carrier' ? ' <span class="text-dim">◇Carrier</span>' : ''}
+    </div>
+    <div class="mk-meta" style="font-size:13px">
+      HP:${monkeyMaxHP(mk)} STR:${statTotal(mk,'strength')} SPD:${statTotal(mk,'speed')} DEF:${statTotal(mk,'defense')}
+    </div>`;
+  div.onclick = () => {
+    showMonkeyDetail(mk, context || 'roster');
+  };
+  return div;
+}
+
+function showMonkeyDetail(mk, backContext) {
+  document.getElementById('detail-title').textContent = mk.name.toUpperCase();
+  document.getElementById('detail-back-btn').onclick = () => showScreen(backContext === 'roster' ? 'roster-screen' : backContext + '-screen');
+  const breed = BREEDS[mk.breedIdx]; const type = TYPES[mk.typeIdx];
+  const inParty = GS.party.includes(mk.id);
+  const hp = monkeyMaxHP(mk);
+
+  let html = `<div style="display:flex; gap:16px; flex-wrap:wrap">`;
+  html += `<div>`;
+  const bigCanvas = makeMonkeyCanvas(mk, 120, 110);
+  html += bigCanvas.outerHTML.replace('<canvas', '<canvas style="display:block"');
+  html += `</div>`;
+  html += `<div class="flex-col" style="flex:1">
+    <div><span class="text-gold" style="font-size:22px">${mk.name}</span>
+    ${mk.shinyGene === 'shiny' ? ' <span style="color:gold">✦ SHINY</span>' : ''}
+    </div>
+    <div class="text-dim">${breed.name} · <span class="type-${type.name}">${type.name}</span>
+      · ${mk.gender === 'male' ? '<span style="color:#5599ff">♂ Male</span>' : '<span style="color:#ff88cc">♀ Female</span>'}
+      · Gen ${mk.generation}
+    </div>
+    <div class="text-dim" style="font-size:15px">
+      Shiny Gene: <span class="text-gold">${mk.shinyGene}</span>
+      · Hidden Type: <span class="type-${TYPES[mk.hiddenTypeIdx].name}">${TYPES[mk.hiddenTypeIdx].name}</span>
+    </div>
+    <div class="text-dim" style="font-size:15px">Max HP: <span class="text-gold">${hp}</span></div>
+  </div></div>`;
+
+  // Stats
+  html += `<div style="margin-top:12px"><div class="section-title">STATS</div>`;
+  ['strength','speed','defense','vitality'].forEach(s => {
+    const base = mk.baseStats[s]; const bonus = mk.trainingBonuses[s];
+    const total = base + bonus;
+    html += `<div class="stat-bar">
+      <div class="stat-bar-label"><span>${s.charAt(0).toUpperCase()+s.slice(1)}</span><span class="text-gold">${total}</span></div>
+      <div class="stat-bar-track" style="height:10px">
+        <div class="stat-bar-fill" style="width:${(base/25)*100}%"></div>
+        ${bonus > 0 ? `<div class="stat-bar-fill bonus" style="left:${(base/25)*100}%; width:${(bonus/25)*100}%"></div>` : ''}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Moves
+  html += `<div style="margin-top:12px"><div class="section-title">MOVES</div>`;
+  if (mk.moves.length === 0) html += `<div class="text-dim">No moves assigned</div>`;
+  mk.moves.forEach(mv => {
+    const m = MOVES_DATA[mv]; if (!m) return;
+    html += `<div class="move-slot"><span class="type-badge type-${m.type}">${m.type}</span><span>${mv}</span><span class="text-dim" style="font-size:14px;margin-left:auto">${m.desc}</span></div>`;
+  });
+  html += `</div>`;
+
+  // Actions
+  html += `<div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap">`;
+  if (mk.status === 'alive') {
+    if (inParty) {
+      html += `<button class="btn danger" onclick="removeFromParty('${mk.id}')">− Remove from Party</button>`;
+    } else if (GS.party.length < 3) {
+      html += `<button class="btn success" onclick="addToParty('${mk.id}')">+ Add to Party</button>`;
+    }
+    html += `<button class="btn" onclick="openRenameModal('${mk.id}')">✏ Rename</button>`;
+    html += `<button class="btn" onclick="showScreen('moves-screen'); openMoveEditor('${mk.id}')">⚡ Moves</button>`;
+  }
+  if (currentUser && !offlineMode) {
+    html += `<button class="btn" onclick="openTradeOffer('${mk.id}')">🔄 Trade</button>`;
+  }
+  html += `</div>`;
+
+  document.getElementById('detail-content').innerHTML = html;
+  // Re-insert canvas (innerHTML destroys it)
+  const slot = document.getElementById('detail-content').querySelector('[data-canvas-slot]');
+  showScreen('detail-screen');
+}
+
+function addToParty(id) {
+  if (GS.party.length >= 3) { showNotification('Party full (max 3)', true); return; }
+  if (!GS.party.includes(id)) GS.party.push(id);
+  saveLocal(); updateTopbar();
+  renderRoster('storage'); showNotification('Added to party!');
+}
+function removeFromParty(id) {
+  GS.party = GS.party.filter(x => x !== id);
+  saveLocal(); updateTopbar();
+  showScreen('roster-screen'); showNotification('Removed from party');
+}
+
+function openRenameModal(id) {
+  const name = prompt('New name:', GS.monkeys.find(m => m.id === id)?.name || '');
+  if (name?.trim()) { GS.monkeys.find(m => m.id === id).name = name.trim(); saveLocal(); showMonkeyDetail(GS.monkeys.find(m => m.id === id), 'roster'); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TRAINING MINIGAMES
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let mgActive = false, mgStat = '', mgMonkeyId = '', mgScore = 0, mgTimer = 0, mgAnimFrame = 0;
+let mgState = {};
+
+function renderTrainingList() {
+  const list = document.getElementById('training-monkey-list');
+  list.innerHTML = '';
+  GS.monkeys.filter(m => m.status === 'alive').forEach(mk => {
+    const card = makeMonkeyCard(mk, 'training');
+    card.onclick = () => selectTrainingMonkey(mk.id);
+    list.appendChild(card);
+  });
+}
+
+function selectTrainingMonkey(id) {
+  const mk = GS.monkeys.find(m => m.id === id); if (!mk) return;
+  mgMonkeyId = id;
+  const panel = document.createElement('div');
+  panel.innerHTML = `<div class="section-title">CHOOSE STAT TO TRAIN</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px">
+      ${['strength','speed','defense','vitality'].map(s => `
+        <button class="btn ${mk.trainingBonuses[s] >= 10 ? '' : 'primary'}" onclick="startMinigame('${id}','${s}')"
+          ${mk.trainingBonuses[s] >= 10 ? 'disabled' : ''}>
+          ${s.charAt(0).toUpperCase()+s.slice(1)} (${mk.trainingBonuses[s]}/10)
+        </button>`).join('')}
+    </div>
+    <button class="btn" onclick="renderTrainingList(); document.getElementById('training-content').innerHTML=''; renderTrainingList();" style="margin-top:8px">← Back</button>`;
+  document.getElementById('training-content').innerHTML = '';
+  document.getElementById('training-content').appendChild(panel);
+}
+
+function startMinigame(monkeyId, stat) {
+  mgMonkeyId = monkeyId; mgStat = stat; mgScore = 0; mgActive = true;
+  document.getElementById('training-content').style.display = 'none';
+  const area = document.getElementById('minigame-area'); area.style.display = 'flex';
+  document.getElementById('mg-title').textContent = `${stat.toUpperCase()} TRAINING`;
+  const canvas = document.getElementById('minigame-canvas');
+  const ctx = canvas.getContext('2d');
+
+  if (stat === 'strength') runStrengthGame(ctx, canvas);
+  else if (stat === 'speed') runSpeedGame(ctx, canvas);
+  else if (stat === 'defense') runDefenseGame(ctx, canvas);
+  else if (stat === 'vitality') runRhythmGame(ctx, canvas);
+}
+
+function exitMinigame() {
+  mgActive = false;
+  cancelAnimationFrame(mgAnimFrame);
+  document.getElementById('minigame-area').style.display = 'none';
+  document.getElementById('training-content').style.display = '';
+  renderTrainingList();
+}
+
+function awardTrainingBonus(bonus) {
+  mgActive = false;
+  const extra = GS.shopUpgrades['trainer1'] ? 1 : 0;
+  const actual = Math.min(bonus + extra, 10);
+  const mk = GS.monkeys.find(m => m.id === mgMonkeyId); if (!mk) return;
+  const space = 10 - mk.trainingBonuses[mgStat];
+  const awarded = Math.min(actual, space);
+  mk.trainingBonuses[mgStat] += awarded;
+  saveLocal(); updateTopbar();
+  document.getElementById('mg-info').innerHTML = `<span class="text-gold">+${awarded} ${mgStat}!</span> (${mk.trainingBonuses[mgStat]}/10)`;
+  setTimeout(exitMinigame, 1800);
+}
+
+// ── Strength: Mash button ──────────────────────────────────────────────────────
+function runStrengthGame(ctx, canvas) {
+  let power = 0, timeLeft = 5, lastTime = performance.now();
+  document.getElementById('mg-info').textContent = 'MASH [SPACE] or tap to fill the bar!';
+
+  function mash() { if (!mgActive) return; power = Math.min(power + 4, 100); }
+  const handler = (e) => { if (e.code === 'Space' || e.type === 'click') mash(); };
+  document.addEventListener('keydown', handler);
+  canvas.addEventListener('click', handler);
+
+  function loop(now) {
+    const dt = (now - lastTime) / 1000; lastTime = now;
+    power = Math.max(0, power - 8 * dt); // decay
+    timeLeft -= dt;
+    if (timeLeft <= 0 || !mgActive) {
+      document.removeEventListener('keydown', handler);
+      canvas.removeEventListener('click', handler);
+      const bonus = Math.ceil((power / 100) * 10);
+      drawBar(ctx, canvas, power, timeLeft, 'POWER');
+      if (mgActive) awardTrainingBonus(bonus);
+      return;
+    }
+    drawBar(ctx, canvas, power, timeLeft, 'POWER');
+    mgAnimFrame = requestAnimationFrame(loop);
+  }
+  mgAnimFrame = requestAnimationFrame(loop);
+}
+
+function drawBar(ctx, canvas, pct, timeLeft, label) {
+  ctx.fillStyle = '#0a0a12'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Bar
+  ctx.fillStyle = '#1a1a2e'; ctx.fillRect(40, 100, 320, 40);
+  const c = pct > 70 ? '#f0c040' : pct > 40 ? '#40c080' : '#5090f0';
+  ctx.fillStyle = c; ctx.fillRect(40, 100, 320 * (pct/100), 40);
+  ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 2; ctx.strokeRect(40, 100, 320, 40);
+  ctx.fillStyle = '#e8e4d0'; ctx.font = '20px VT323, monospace';
+  ctx.textAlign = 'center'; ctx.fillText(label, 200, 85);
+  ctx.fillText(`${Math.max(0,timeLeft).toFixed(1)}s`, 200, 175);
+  ctx.fillText('TAP / SPACE TO MASH', 200, 200);
+}
+
+// ── Speed: Reaction tap ────────────────────────────────────────────────────────
+function runSpeedGame(ctx, canvas) {
+  let targets = [], hits = 0, total = 8, timeLeft = 10, lastTime = performance.now();
+  document.getElementById('mg-info').textContent = 'Tap the yellow circles when they appear!';
+
+  function spawnTarget() {
+    if (!mgActive) return;
+    const t = { x: 40 + Math.random() * 300, y: 40 + Math.random() * 180, born: performance.now(), life: 1200 };
+    targets.push(t);
+    if (total > 0) setTimeout(spawnTarget, 800 + Math.random() * 600);
+    total--;
+  }
+  spawnTarget();
+
+  function onClick(e) {
+    if (!mgActive) return;
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    targets = targets.filter(t => {
+      const d = Math.hypot(mx - t.x, my - t.y);
+      if (d < 28) { hits++; return false; }
+      return true;
+    });
+  }
+  canvas.addEventListener('click', onClick);
+
+  function loop(now) {
+    const dt = (now - lastTime) / 1000; lastTime = now;
+    timeLeft -= dt;
+    targets = targets.filter(t => now - t.born < t.life);
+
+    ctx.fillStyle = '#0a0a12'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    targets.forEach(t => {
+      const age = (now - t.born) / t.life;
+      ctx.fillStyle = `rgba(248,208,32,${1-age*0.5})`;
+      ctx.beginPath(); ctx.arc(t.x, t.y, 24, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    });
+    ctx.fillStyle = '#e8e4d0'; ctx.font = '20px VT323'; ctx.textAlign = 'center';
+    ctx.fillText(`Hits: ${hits} | Time: ${Math.max(0,timeLeft).toFixed(1)}s`, 200, 260);
+
+    if (timeLeft <= 0 || !mgActive) {
+      canvas.removeEventListener('click', onClick);
+      const bonus = Math.ceil((hits / 8) * 10);
+      if (mgActive) awardTrainingBonus(Math.min(bonus, 10));
+      return;
+    }
+    mgAnimFrame = requestAnimationFrame(loop);
+  }
+  mgAnimFrame = requestAnimationFrame(loop);
+}
+
+// ── Defense: Block projectiles ─────────────────────────────────────────────────
+function runDefenseGame(ctx, canvas) {
+  let shieldX = 200, projectiles = [], blocked = 0, total = 15, timeLeft = 12, lastTime = performance.now();
+  document.getElementById('mg-info').textContent = 'Move mouse/touch to block projectiles!';
+
+  function spawnProj() {
+    if (!mgActive) return;
+    projectiles.push({ x: 30 + Math.random() * 340, y: 0, spd: 80 + Math.random() * 120 });
+    if (total > 0) { setTimeout(spawnProj, 500 + Math.random() * 500); total--; }
+  }
+  spawnProj();
+
+  canvas.addEventListener('mousemove', e => { const r = canvas.getBoundingClientRect(); shieldX = e.clientX - r.left; });
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); shieldX = e.touches[0].clientX - r.left; }, { passive: false });
+
+  function loop(now) {
+    const dt = (now - lastTime) / 1000; lastTime = now;
+    timeLeft -= dt;
+    projectiles.forEach(p => p.y += p.spd * dt);
+    projectiles = projectiles.filter(p => {
+      if (p.y > 230 && Math.abs(p.x - shieldX) < 40) { blocked++; return false; }
+      return p.y < 280;
+    });
+
+    ctx.fillStyle = '#0a0a12'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Shield
+    ctx.fillStyle = '#5090f0'; ctx.fillRect(shieldX - 40, 230, 80, 12);
+    ctx.fillStyle = '#3060b0'; ctx.fillRect(shieldX - 40, 230, 80, 4);
+    // Projectiles
+    projectiles.forEach(p => {
+      ctx.fillStyle = '#f05830'; ctx.beginPath();
+      ctx.arc(p.x, p.y, 10, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.fillStyle = '#e8e4d0'; ctx.font = '20px VT323'; ctx.textAlign = 'center';
+    ctx.fillText(`Blocked: ${blocked} | Time: ${Math.max(0,timeLeft).toFixed(1)}s`, 200, 24);
+
+    if (timeLeft <= 0 || !mgActive) {
+      const bonus = Math.ceil((blocked / 15) * 10);
+      if (mgActive) awardTrainingBonus(Math.min(bonus, 10));
+      return;
+    }
+    mgAnimFrame = requestAnimationFrame(loop);
+  }
+  mgAnimFrame = requestAnimationFrame(loop);
+}
+
+// ── Vitality: Rhythm ───────────────────────────────────────────────────────────
+function runRhythmGame(ctx, canvas) {
+  let pos = 0, score = 0, hits = 0, total = 10, timeLeft = 12, lastTime = performance.now();
+  const beats = []; let nextBeat = 1.2;
+  document.getElementById('mg-info').textContent = 'Hit [SPACE] or tap when bar is in the green zone!';
+
+  const handler = (e) => {
+    if (!mgActive) return;
+    if (e.code === 'Space' || e.type === 'click') {
+      const zone = Math.abs(pos - 200);
+      if (zone < 30) { hits++; score += (1 - zone/30); }
+    }
+  };
+  document.addEventListener('keydown', handler);
+  canvas.addEventListener('click', handler);
+
+  function loop(now) {
+    const dt = (now - lastTime) / 1000; lastTime = now;
+    timeLeft -= dt;
+    pos = ((pos + 160 * dt) % 400);
+
+    ctx.fillStyle = '#0a0a12'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Track
+    ctx.fillStyle = '#1a1a2e'; ctx.fillRect(40, 120, 320, 24);
+    // Green zone
+    ctx.fillStyle = 'rgba(64,192,128,0.4)'; ctx.fillRect(180, 120, 40, 24);
+    // Marker
+    ctx.fillStyle = '#f0c040'; ctx.fillRect(40 + pos * 0.8, 115, 8, 34);
+    ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 2; ctx.strokeRect(40, 120, 320, 24);
+    ctx.fillStyle = '#e8e4d0'; ctx.font = '20px VT323'; ctx.textAlign = 'center';
+    ctx.fillText(`Hits: ${hits}/10 | Time: ${Math.max(0,timeLeft).toFixed(1)}s`, 200, 100);
+    ctx.fillText('SPACE / TAP ON GREEN ZONE', 200, 200);
+
+    if (timeLeft <= 0 || !mgActive) {
+      document.removeEventListener('keydown', handler);
+      canvas.removeEventListener('click', handler);
+      const bonus = Math.ceil((hits / 10) * 10);
+      if (mgActive) awardTrainingBonus(Math.min(bonus, 10));
+      return;
+    }
+    mgAnimFrame = requestAnimationFrame(loop);
+  }
+  mgAnimFrame = requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MOVE EDITOR
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let editingMoveMonkeyId = null;
+
+function renderMoveMonkeyList() {
+  exitMoveEditor();
+  const list = document.getElementById('moves-monkey-list');
+  list.innerHTML = '';
+  GS.monkeys.filter(m => m.status === 'alive').forEach(mk => {
+    const card = makeMonkeyCard(mk);
+    card.onclick = () => openMoveEditor(mk.id);
+    list.appendChild(card);
+  });
+}
+
+function openMoveEditor(id) {
+  editingMoveMonkeyId = id;
+  const mk = GS.monkeys.find(m => m.id === id); if (!mk) return;
+  document.getElementById('moves-select-monkey').style.display = 'none';
+  document.getElementById('moves-editor').style.display = '';
+  document.getElementById('moves-monkey-name').textContent = mk.name;
+  renderMoveEditor();
+  showScreen('moves-screen');
+}
+
+function exitMoveEditor() {
+  editingMoveMonkeyId = null;
+  document.getElementById('moves-select-monkey').style.display = '';
+  document.getElementById('moves-editor').style.display = 'none';
+}
+
+let moveTypeFilter = 'All';
+function renderMoveEditor() {
+  const mk = GS.monkeys.find(m => m.id === editingMoveMonkeyId); if (!mk) return;
+
+  // Current moves
+  const cur = document.getElementById('current-moves');
+  cur.innerHTML = '';
+  if (mk.moves.length === 0) cur.innerHTML = '<div class="text-dim">Empty (max 4)</div>';
+  mk.moves.forEach(mv => {
+    const m = MOVES_DATA[mv]; if (!m) return;
+    const div = document.createElement('div'); div.className = 'move-slot';
+    div.innerHTML = `<span class="type-badge type-${m.type}">${m.type}</span><span>${mv}</span><span class="text-dim" style="font-size:14px;margin-left:auto">✕ Remove</span>`;
+    div.onclick = () => { mk.moves = mk.moves.filter(x => x !== mv); saveLocal(); renderMoveEditor(); };
+    cur.appendChild(div);
+  });
+
+  // Type tabs
+  const allTypes = ['All', 'Typeless', 'Boost', ...TYPES.map(t => t.name)];
+  const tabs = document.getElementById('move-type-tabs');
+  tabs.innerHTML = '';
+  allTypes.forEach(t => {
+    const tab = document.createElement('div'); tab.className = 'tab' + (t === moveTypeFilter ? ' active' : '');
+    tab.textContent = t; tab.onclick = () => { moveTypeFilter = t; renderMoveEditor(); };
+    tabs.appendChild(tab);
+  });
+
+  // Available moves
+  const avail = document.getElementById('available-moves');
+  avail.innerHTML = '';
+  Object.entries(MOVES_DATA).forEach(([name, m]) => {
+    if (moveTypeFilter !== 'All' && m.type !== moveTypeFilter) return;
+    if (mk.moves.includes(name)) return;
+    const div = document.createElement('div'); div.className = 'move-slot';
+    div.innerHTML = `<span class="type-badge type-${m.type}">${m.type}</span><span>${name}</span>
+      ${m.power > 0 ? `<span class="text-dim" style="font-size:13px;margin-left:auto">PWR:${m.power}</span>` : ''}
+      <span class="text-dim" style="font-size:13px;margin-left:4px">${m.desc}</span>`;
+    div.onclick = () => {
+      if (mk.moves.length >= 4) { showNotification('Max 4 moves!', true); return; }
+      mk.moves.push(name); saveLocal(); renderMoveEditor();
+    };
+    avail.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// BREEDING
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let breedParents = { male: null, female: null };
+let pendingOffspring = null;
+
+function renderBreedScreen() {
+  ['male', 'female'].forEach(g => {
+    const slot = document.getElementById(`breed-${g}-slot`);
+    if (breedParents[g]) {
+      const mk = [...GS.monkeys, ...GS.graveyard].find(m => m.id === breedParents[g]);
+      if (mk) {
+        slot.innerHTML = '';
+        const card = makeMonkeyCard(mk);
+        card.onclick = () => breedSelectParent(g);
+        slot.appendChild(card);
+      }
+    } else {
+      slot.innerHTML = `<button class="btn" onclick="breedSelectParent('${g}')">Select ${g === 'male' ? '♂ Male' : '♀ Female'}...</button>`;
+    }
+  });
+  const canBreed = breedParents.male && breedParents.female;
+  document.getElementById('breed-btn').disabled = !canBreed;
+}
+
+function breedSelectParent(gender) {
+  document.getElementById('breed-select-title').textContent = `SELECT ${gender.toUpperCase()}`;
+  const list = document.getElementById('breed-select-list');
+  list.innerHTML = '';
+  const pool = [...GS.monkeys, ...GS.graveyard].filter(m => m.gender === gender);
+  if (pool.length === 0) { list.innerHTML = `<div class="text-dim">No ${gender} monkeys available</div>`; }
+  pool.forEach(mk => {
+    const card = makeMonkeyCard(mk);
+    card.onclick = () => { breedParents[gender] = mk.id; closeModal('breed-select-modal'); renderBreedScreen(); };
+    list.appendChild(card);
+  });
+  openModal('breed-select-modal');
+}
+
+function inheritShiny(a, b) {
+  const genesA = a.shinyGene === 'shiny' ? 2 : a.shinyGene === 'carrier' ? 1 : 0;
+  const genesB = b.shinyGene === 'shiny' ? 2 : b.shinyGene === 'carrier' ? 1 : 0;
+  const pool = [];
+  for (let i = 0; i < genesA; i++) pool.push(1);
+  for (let i = 0; i < 2 - genesA; i++) pool.push(0);
+  const geneFromA = pool[rnd(0, 1)];
+  const poolB = [];
+  for (let i = 0; i < genesB; i++) poolB.push(1);
+  for (let i = 0; i < 2 - genesB; i++) poolB.push(0);
+  const geneFromB = poolB[rnd(0, 1)];
+  const total = geneFromA + geneFromB;
+  if (total === 2) return 'shiny';
+  if (total === 1) return 'carrier';
+  return 'none';
+}
+
+function doBreed() {
+  const dad = [...GS.monkeys, ...GS.graveyard].find(m => m.id === breedParents.male);
+  const mom = [...GS.monkeys, ...GS.graveyard].find(m => m.id === breedParents.female);
+  if (!dad || !mom) return;
+
+  // Breed
+  const breedIdx = Math.random() < 0.05 ? rnd(0, BREEDS.length - 1) : (Math.random() < 0.5 ? dad.breedIdx : mom.breedIdx);
+  const breed = BREEDS[breedIdx];
+  // Type (dominant/recessive)
+  const typeGeneA = Math.random() < 0.5 ? dad.typeIdx : dad.hiddenTypeIdx;
+  const typeGeneB = Math.random() < 0.5 ? mom.typeIdx : mom.hiddenTypeIdx;
+  // Determine expressed type
+  const typeA = TYPES[typeGeneA]; const typeB = TYPES[typeGeneB];
+  let expressedIdx = typeGeneA;
+  if (typeA.dominant && !typeB.dominant) expressedIdx = typeGeneA;
+  else if (!typeA.dominant && typeB.dominant) expressedIdx = typeGeneB;
+  else expressedIdx = Math.random() < 0.5 ? typeGeneA : typeGeneB;
+
+  // Stats
+  const mut = GS.shopUpgrades['mut4'] ? 5 : GS.shopUpgrades['mut3'] ? 4 : GS.shopUpgrades['mut2'] ? 3 : GS.shopUpgrades['mut1'] ? 2 : 1;
+  const baseStats = {};
+  ['strength','speed','defense','vitality'].forEach(s => {
+    const avg = Math.round((dad.baseStats[s] + mom.baseStats[s]) / 2);
+    const mod = breed.plus === s ? 5 : breed.minus === s ? -5 : 0;
+    baseStats[s] = clamp(avg + rnd(-mut, mut) + mod, 1, 25);
+  });
+
+  const offspring = {
+    id: 'mk_' + (GS.nextId++),
+    name: 'Offspring',
+    gender: Math.random() < 0.5 ? 'male' : 'female',
+    generation: Math.max(dad.generation, mom.generation) + 1,
+    breedIdx,
+    typeIdx: expressedIdx,
+    hiddenTypeIdx: typeGeneA === expressedIdx ? typeGeneB : typeGeneA,
+    shinyGene: inheritShiny(dad, mom),
+    baseStats,
+    trainingBonuses: { strength:0, speed:0, defense:0, vitality:0 },
+    moves: [],
+    status: 'alive',
+  };
+  pendingOffspring = offspring;
+
+  // Show result
+  const c = document.getElementById('breed-result-canvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  drawMonkey(ctx, 60, 60, offspring, 0.9);
+  const breed2 = BREEDS[offspring.breedIdx]; const type2 = TYPES[offspring.typeIdx];
+  document.getElementById('breed-result-info').innerHTML = `
+    <span class="type-${type2.name}">${breed2.name} · ${type2.name}</span>
+    · ${offspring.gender === 'male' ? '<span style="color:#5599ff">♂</span>' : '<span style="color:#ff88cc">♀</span>'}
+    · Gen ${offspring.generation}<br>
+    ${offspring.shinyGene === 'shiny' ? '<span style="color:gold">✦ SHINY!</span>' : offspring.shinyGene === 'carrier' ? '<span class="text-dim">◇ Carrier</span>' : ''}
+    <br><span class="text-dim" style="font-size:14px">STR:${offspring.baseStats.strength} SPD:${offspring.baseStats.speed} DEF:${offspring.baseStats.defense} VIT:${offspring.baseStats.vitality}</span>`;
+  document.getElementById('breed-name-input').value = breed2.name;
+  openModal('breed-result-modal');
+}
+
+function confirmBreed() {
+  if (!pendingOffspring) return;
+  const name = document.getElementById('breed-name-input').value.trim() || BREEDS[pendingOffspring.breedIdx].name;
+  pendingOffspring.name = name;
+  GS.monkeys.push(pendingOffspring);
+  pendingOffspring = null;
+  saveLocal(); updateTopbar();
+  closeModal('breed-result-modal');
+  showNotification(`🐒 ${name} born!`);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SHOP
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderShop() {
+  document.getElementById('shop-money-display').textContent = GS.money;
+  const container = document.getElementById('shop-items');
+  container.innerHTML = '';
+  SHOP_ITEMS.forEach(item => {
+    const owned = !!GS.shopUpgrades[item.id];
+    const reqMet = !item.requires || !!GS.shopUpgrades[item.requires];
+    const div = document.createElement('div');
+    div.className = 'shop-item' + (owned ? ' owned' : '');
+    div.innerHTML = `
+      <div>
+        <div style="font-size:18px; ${owned ? 'color:var(--accent3)' : ''}">${owned ? '✓ ' : ''}${item.name}</div>
+        <div class="text-dim" style="font-size:15px">${item.desc}</div>
+      </div>
+      <div>
+        ${owned ? '<span class="text-green">OWNED</span>' :
+          !reqMet ? '<span class="text-dim">LOCKED</span>' :
+          `<span class="shop-price">💰${item.cost}</span>
+           <button class="btn primary" onclick="buyShop('${item.id}')" style="margin-left:8px">BUY</button>`}
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+function buyShop(id) {
+  const item = SHOP_ITEMS.find(i => i.id === id);
+  if (!item) return;
+  if (GS.money < item.cost) { showNotification('Not enough money!', true); return; }
+  if (item.requires && !GS.shopUpgrades[item.requires]) { showNotification('Buy prerequisite first!', true); return; }
+  GS.money -= item.cost;
+  GS.shopUpgrades[id] = true;
+  saveLocal(); updateTopbar(); renderShop();
+  showNotification(`✅ ${item.name} purchased!`);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GRAVEYARD
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderGraveyard() {
+  const container = document.getElementById('graveyard-content');
+  container.innerHTML = '';
+  if (GS.graveyard.length === 0) {
+    container.innerHTML = '<div class="text-dim" style="text-align:center; margin-top:20px">No fallen warriors... yet.</div>';
+    return;
+  }
+  GS.graveyard.forEach(mk => container.appendChild(makeMonkeyCard(mk, 'graveyard')));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// BATTLE SYSTEM
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let battleActive = false;
+let battleState = {};
+let pvpMode = false;
+let pvpBattleId = null;
+let pvpOpponentId = null;
+let waitingForOpponentMove = false;
+let pvpOpponentMove = null;
+
+function startArena() {
+  const partyMonkeys = GS.party.map(id => GS.monkeys.find(m => m.id === id)).filter(Boolean);
+  if (partyMonkeys.length === 0) { showNotification('Add monkeys to your party first!', true); showScreen('roster-screen'); return; }
+  pvpMode = false;
+  const score = GS.score;
+  // Scale opponent
+  const scale = 1 + score * 0.01;
+  const numOpp = Math.min(3, 1 + Math.floor(score / 20));
+  const oppMonkeys = [];
+  for (let i = 0; i < numOpp; i++) {
+    const mk = generateMonkey();
+    mk.name = ['Rocky', 'Blaze', 'Storm', 'Titan', 'Shadow', 'Frost'][rnd(0,5)] + ' Jr.';
+    ['strength','speed','defense','vitality'].forEach(s => {
+      mk.baseStats[s] = clamp(Math.round(mk.baseStats[s] * scale), 1, 25);
+    });
+    mk.moves = Object.keys(MOVES_DATA).filter((_, j) => j % 7 === rnd(0,6)).slice(0, 4);
+    oppMonkeys.push(mk);
+  }
+  initBattle(partyMonkeys, oppMonkeys, 'NPC Trainer');
+}
+
+function startPvpBattle(battleId, opponentName, isChallenger) {
+  pvpMode = true; pvpBattleId = battleId;
+  const partyMonkeys = GS.party.map(id => GS.monkeys.find(m => m.id === id)).filter(Boolean);
+  if (partyMonkeys.length === 0) { showNotification('No party for battle!', true); return; }
+  // PvP: opponent's party is simulated until we receive their actual data
+  // For now create placeholder — real games would exchange party data over WS
+  const oppMonkeys = [generateMonkey()];
+  oppMonkeys[0].name = opponentName + "'s Monkey";
+  oppMonkeys[0].moves = ['Scratch', 'Slam', 'Headbutt', 'Tackle'];
+  initBattle(partyMonkeys, oppMonkeys, opponentName);
+}
+
+function initBattle(playerParty, enemyParty, enemyName) {
+  battleActive = true;
+  battleState = {
+    playerParty: playerParty.map(mk => ({
+      ...mk,
+      currentHP: monkeyMaxHP(mk),
+      battleStr: statTotal(mk, 'strength'),
+      battleSpd: statTotal(mk, 'speed'),
+      battleDef: statTotal(mk, 'defense'),
+      status: null, chargeMove: null, rechargeTurn: false, endureTrigger: false, focusNext: false,
+    })),
+    enemyParty: enemyParty.map(mk => ({
+      ...mk,
+      currentHP: monkeyMaxHP(mk),
+      battleStr: statTotal(mk, 'strength'),
+      battleSpd: statTotal(mk, 'speed'),
+      battleDef: statTotal(mk, 'defense'),
+      status: null, chargeMove: null, rechargeTurn: false, endureTrigger: false, focusNext: false,
+    })),
+    playerIdx: 0, enemyIdx: 0,
+    enemyName, turn: 0, log: [],
+    futureHits: [], // [{target, damage, turnsLeft}]
+  };
+  showScreen('battle-screen');
+  renderBattle();
+}
+
+function getTypeMultiplier(moveType, targetType) {
+  if (moveType === 'Typeless' || moveType === 'Boost') return 1;
+  const chart = TYPE_CHART[moveType];
+  if (!chart) return 1;
+  if (chart.strong.includes(targetType)) return 2;
+  if (chart.weak.includes(targetType)) return 0.5;
+  return 1;
+}
+
+function calcDamage(attacker, defender, moveName, ignoreDef = 0) {
+  const move = MOVES_DATA[moveName]; if (!move) return 0;
+  if (move.power === 0) return 0;
+
+  let power = move.power;
+  let str = attacker.battleStr;
+
+  if (move.effect === 'foulplay') str = defender.battleStr;
+  if (move.effect === 'seismic') return statTotal(attacker, 'vitality') * 2;
+
+  const multi = getTypeMultiplier(move.type, TYPES[defender.typeIdx].name);
+  let def = defender.battleDef * (1 - ignoreDef);
+  if (move.effect === 'ignore10def') def *= 0.9;
+  if (move.effect === 'ignore20def') def *= 0.8;
+
+  let dmg = Math.max(1, Math.floor((str * power / (def + 1)) * multi * (0.85 + Math.random() * 0.15)));
+  if (attacker.focusNext) { dmg = Math.floor(dmg * 1.5); attacker.focusNext = false; }
+
+  // Crit
+  const critChance = (move.effect === 'crit') ? 0.25 : 0.05;
+  if (Math.random() < critChance) dmg = Math.floor(dmg * 1.5);
+
+  return dmg;
+}
+
+function applyMoveEffect(attacker, defender, moveName) {
+  const move = MOVES_DATA[moveName]; if (!move) return '';
+  const eff = move.effect;
+  let msgs = '';
+  if (!eff) return '';
+  if (eff === 'burn') { if (Math.random() < 0.3) { attacker.battleStr = Math.max(1, attacker.battleStr - 2); msgs += ' Burned! -2 Str.'; } }
+  if (eff === 'stun10') { if (Math.random() < 0.1) { defender.status = 'stun'; msgs += ' Stunned!'; } }
+  if (eff === 'para10' || eff === 'para') { if (Math.random() < 0.25) { defender.status = 'para'; msgs += ' Paralyzed!'; } }
+  if (eff === 'slow') { if (Math.random() < 0.25) { defender.battleSpd = Math.max(1, defender.battleSpd - 2); msgs += ' Slowed!'; } }
+  if (eff === 'freeze') { if (Math.random() < 0.2) { defender.status = 'freeze'; msgs += ' Frozen!'; } }
+  if (eff === 'confuse') { if (Math.random() < 0.25) { defender.status = 'confuse'; msgs += ' Confused!'; } }
+  if (eff === 'flinch') { if (Math.random() < 0.2) { defender.status = 'flinch'; msgs += ' Flinched!'; } }
+  if (eff === 'bind') { defender.status = 'bound'; msgs += ' Bound!'; }
+  if (eff === 'str+3') { attacker.battleStr += 3; msgs += ` +3 Str!`; }
+  if (eff === 'def+3') { attacker.battleDef += 3; msgs += ` +3 Def!`; }
+  if (eff === 'spd+3') { attacker.battleSpd += 3; msgs += ` +3 Spd!`; }
+  if (eff === 'str+5def-2') { attacker.battleStr += 5; attacker.battleDef = Math.max(1, attacker.battleDef - 2); msgs += ` War Cry!`; }
+  if (eff === 'def+5spd-2') { attacker.battleDef += 5; attacker.battleSpd = Math.max(1, attacker.battleSpd - 2); msgs += ` Iron Skin!`; }
+  if (eff === 'spd+5str-2') { attacker.battleSpd += 5; attacker.battleStr = Math.max(1, attacker.battleStr - 2); msgs += ` Overdrive!`; }
+  if (eff === 'heal3vit') { const h = statTotal(attacker, 'vitality') * 3; attacker.currentHP = Math.min(monkeyMaxHP(attacker), attacker.currentHP + h); msgs += ` +${h} HP!`; }
+  if (eff === 'endure') { attacker.endureTrigger = true; msgs += ` Endure ready!`; }
+  if (eff === 'focus') { attacker.focusNext = true; msgs += ` Focusing...`; }
+  if (eff === 'selfstr5') { attacker.battleStr = Math.max(1, attacker.battleStr - 5); msgs += ` -5 Str next turn.`; }
+  if (eff === 'selfdef3') { attacker.battleDef = Math.max(1, attacker.battleDef - 3); msgs += ` -3 Def.`; }
+  return msgs;
+}
+
+function executeTurn(playerMoveName) {
+  if (!battleActive) return;
+  const bs = battleState;
+  const player = bs.playerParty[bs.playerIdx];
+  const enemy = bs.enemyParty[bs.enemyIdx];
+  if (!player || !enemy) return;
+
+  // Check status
+  if (player.status === 'stun' || player.status === 'flinch') {
+    player.status = null;
+    addBattleLog(`${player.name} is stunned and can't move!`);
+    doEnemyTurn(player, enemy); renderBattle(); return;
+  }
+  if (player.status === 'freeze') {
+    if (Math.random() < 0.3) { player.status = null; addBattleLog(`${player.name} thawed out!`); }
+    else { addBattleLog(`${player.name} is frozen solid!`); doEnemyTurn(player, enemy); renderBattle(); return; }
+  }
+  if (player.status === 'para') {
+    if (Math.random() < 0.25) { addBattleLog(`${player.name} is paralyzed!`); doEnemyTurn(player, enemy); renderBattle(); return; }
+  }
+  if (player.status === 'confuse') {
+    player.status = null;
+    if (Math.random() < 0.5) {
+      const selfDmg = Math.max(1, Math.floor(player.battleStr * 0.2));
+      player.currentHP -= selfDmg;
+      addBattleLog(`${player.name} is confused and hurt itself! -${selfDmg} HP`);
+      checkFaint(player, true); doEnemyTurn(player, enemy); renderBattle(); return;
+    }
+  }
+  if (player.rechargeTurn) { player.rechargeTurn = false; addBattleLog(`${player.name} is recharging!`); doEnemyTurn(player, enemy); renderBattle(); return; }
+
+  // Determine turn order
+  const playerMove = MOVES_DATA[playerMoveName];
+  const playerPriority = playerMove?.effect === 'priority' ? 1 : 0;
+  const enemyMoveName = pickEnemyMove(enemy, player);
+  const enemyMove = MOVES_DATA[enemyMoveName];
+  const enemyPriority = enemyMove?.effect === 'priority' ? 1 : 0;
+
+  const playerFirst = playerPriority > enemyPriority
+    ? true : enemyPriority > playerPriority
+    ? false : player.battleSpd >= enemy.battleSpd
+    ? true : false;
+
+  if (playerFirst) {
+    doPlayerAttack(player, enemy, playerMoveName);
+    if (!checkFaint(enemy, false)) doEnemyTurn(player, enemy);
+  } else {
+    doEnemyTurn(player, enemy);
+    if (!checkFaint(player, true)) doPlayerAttack(player, enemy, playerMoveName);
+  }
+
+  // Future Sight
+  bs.futureHits = (bs.futureHits || []).map(h => {
+    h.turnsLeft--;
+    if (h.turnsLeft === 0) {
+      const target = h.isPlayer ? bs.playerParty[bs.playerIdx] : bs.enemyParty[bs.enemyIdx];
+      if (target) { target.currentHP -= h.damage; addBattleLog(`Future Sight hits ${target.name} for ${h.damage}!`); }
+    }
+    return h;
+  }).filter(h => h.turnsLeft > 0);
+
+  bs.turn++;
+  renderBattle();
+}
+
+function doPlayerAttack(player, enemy, moveName) {
+  const move = MOVES_DATA[moveName]; if (!move) return;
+  if (move.power === 0 && move.type !== 'Boost') {
+    // Status/boost
+    const msg = applyMoveEffect(player, enemy, moveName); applyMoveEffect(player, player, moveName);
+    addBattleLog(`${player.name} used ${moveName}!${msg}`); return;
+  }
+  if (move.effect === 'charge' && !player._charged) {
+    player._charged = moveName; addBattleLog(`${player.name} is charging Solar Beam...`); return;
+  }
+  player._charged = null;
+  if (move.effect === 'future') {
+    const dmg = calcDamage(player, enemy, moveName);
+    battleState.futureHits.push({ damage: dmg, turnsLeft: 2, isPlayer: false });
+    addBattleLog(`${player.name} used Future Sight!`); return;
+  }
+  let hits = 1;
+  if (move.effect === 'multi') hits = rnd(2, 5);
+  if (move.effect === 'rollout') { player._rollout = (player._rollout || 1) * 2; hits = 1; }
+  let totalDmg = 0;
+  for (let i = 0; i < hits; i++) {
+    const acc = move.effect === 'alwayshit' ? 100 : move.acc;
+    if (Math.random() * 100 > acc) { addBattleLog(`${player.name} used ${moveName}... missed!`); continue; }
+    const dmg = calcDamage(player, enemy, moveName) * (player._rollout || 1);
+    let actual = dmg;
+    if (enemy.endureTrigger && enemy.currentHP - dmg <= 0) { actual = enemy.currentHP - 1; enemy.endureTrigger = false; }
+    enemy.currentHP -= actual; totalDmg += actual;
+  }
+  const effMsg = applyMoveEffect(player, enemy, moveName);
+  addBattleLog(`${player.name} used ${moveName}! ${hits > 1 ? `(${hits} hits) ` : ''}-${totalDmg} HP${effMsg}`);
+  // Recoil
+  if (move.effect === 'recoil15') { const r = Math.floor(totalDmg * 0.15); player.currentHP -= r; addBattleLog(`Recoil: -${r} HP`); }
+  if (move.effect === 'recoil25') { const r = Math.floor(totalDmg * 0.25); player.currentHP -= r; addBattleLog(`Recoil: -${r} HP`); }
+  if (move.effect === 'recharge') player.rechargeTurn = true;
+}
+
+function doEnemyTurn(player, enemy) {
+  if (!enemy || enemy.currentHP <= 0) return;
+  const moveName = pickEnemyMove(enemy, player);
+  const move = MOVES_DATA[moveName]; if (!move) return;
+  const acc = move.effect === 'alwayshit' ? 100 : move.acc;
+  if (Math.random() * 100 > acc) { addBattleLog(`${enemy.name} used ${moveName}... missed!`); return; }
+  if (move.power === 0) {
+    const msg = applyMoveEffect(enemy, player, moveName);
+    addBattleLog(`${enemy.name} used ${moveName}!${msg}`); return;
+  }
+  const dmg = calcDamage(enemy, player, moveName);
+  let actual = dmg;
+  if (player.endureTrigger && player.currentHP - dmg <= 0) { actual = player.currentHP - 1; player.endureTrigger = false; }
+  player.currentHP -= actual;
+  const effMsg = applyMoveEffect(enemy, player, moveName);
+  addBattleLog(`${enemy.name} used ${moveName}! -${actual} HP${effMsg}`);
+}
+
+function pickEnemyMove(enemy, player) {
+  if (!enemy.moves || enemy.moves.length === 0) return 'Scratch';
+  // Simple AI: pick best type matchup or random
+  let best = enemy.moves[0], bestScore = 0;
+  enemy.moves.forEach(mv => {
+    const m = MOVES_DATA[mv]; if (!m) return;
+    const multi = getTypeMultiplier(m.type, TYPES[player.typeIdx].name);
+    const score = m.power * multi + Math.random() * 20;
+    if (score > bestScore) { bestScore = score; best = mv; }
+  });
+  return best;
+}
+
+function checkFaint(mk, isPlayer) {
+  if (mk.currentHP <= 0) {
+    mk.currentHP = 0;
+    addBattleLog(`${mk.name} fainted!`);
+    if (isPlayer) {
+      faintPlayerMonkey(mk);
+    } else {
+      faintEnemyMonkey(mk);
+    }
+    return true;
+  }
+  return false;
+}
+
+function faintPlayerMonkey(mk) {
+  const bs = battleState;
+  // Move to graveyard
+  const original = GS.monkeys.find(m => m.id === mk.id);
+  if (original) {
+    original.status = 'dead';
+    GS.graveyard.push(original);
+    GS.monkeys = GS.monkeys.filter(m => m.id !== mk.id);
+    GS.party = GS.party.filter(id => id !== mk.id);
+  }
+  // Find next alive party member
+  const nextIdx = bs.playerParty.findIndex((m, i) => i > bs.playerIdx && m.currentHP > 0);
+  if (nextIdx >= 0) {
+    bs.playerIdx = nextIdx;
+    addBattleLog(`${bs.playerParty[bs.playerIdx].name} sent out!`);
+  } else {
+    battleLoss();
+  }
+}
+
+function faintEnemyMonkey(mk) {
+  const bs = battleState;
+  // Award money & score
+  const reward = 15 + Math.floor(GS.score * 0.5);
+  GS.money += reward; GS.score++;
+  updateTopbar();
+  addBattleLog(`Earned 💰${reward}!`);
+  const nextIdx = bs.enemyParty.findIndex((m, i) => i > bs.enemyIdx && m.currentHP > 0);
+  if (nextIdx >= 0) {
+    bs.enemyIdx = nextIdx;
+    addBattleLog(`Foe sent out ${bs.enemyParty[bs.enemyIdx].name}!`);
+  } else {
+    battleWin();
+  }
+}
+
+function battleWin() {
+  battleActive = false;
+  const bonus = 50 + GS.score;
+  GS.money += bonus; GS.score += 5;
+  saveLocal(); updateTopbar();
+  addBattleLog(`🏆 VICTORY! +💰${bonus} +5 score!`);
+  if (pvpMode && pvpBattleId) {
+    sendWs({ type: 'battle_end', battleId: pvpBattleId, winnerId: currentUser?.userId });
+  }
+  document.getElementById('battle-moves').innerHTML = `<button class="btn success" onclick="showScreen('hub-screen')" style="width:100%">🏆 Return to Hub</button>`;
+  document.getElementById('battle-switch-btn').style.display = 'none';
+}
+
+function battleLoss() {
+  battleActive = false;
+  addBattleLog(`💀 All monkeys fainted. Returning...`);
+  if (pvpMode && pvpBattleId) {
+    // opponent wins
+  }
+  saveLocal();
+  document.getElementById('battle-moves').innerHTML = `<button class="btn danger" onclick="showScreen('hub-screen')" style="width:100%">💀 Return to Hub</button>`;
+  document.getElementById('battle-switch-btn').style.display = 'none';
+}
+
+function addBattleLog(msg) {
+  battleState.log.unshift(msg);
+  if (battleState.log.length > 50) battleState.log.pop();
+  const logEl = document.getElementById('battle-log');
+  if (logEl) logEl.textContent = battleState.log.slice(0, 3).join(' | ');
+}
+
+function renderBattle() {
+  if (!battleActive && !battleState.playerParty) return;
+  const bs = battleState;
+  const player = bs.playerParty[bs.playerIdx];
+  const enemy = bs.enemyParty[bs.enemyIdx];
+  const canvas = document.getElementById('battle-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.fillStyle = '#0a0e08'; ctx.fillRect(0, 0, W, H);
+  // Ground
+  ctx.fillStyle = '#1a2018'; ctx.fillRect(0, H - 40, W, 40);
+  ctx.fillStyle = '#2a3028'; ctx.fillRect(0, H - 42, W, 4);
+
+  // Draw enemy (right side, larger)
+  if (enemy && enemy.currentHP > 0) {
+    drawMonkey(ctx, W - 150, H - 100, enemy, 1.4);
+    // Enemy HP
+    const pct = Math.max(0, enemy.currentHP / monkeyMaxHP(enemy));
+    ctx.fillStyle = '#1a1a2e'; ctx.fillRect(30, 20, 200, 16);
+    ctx.fillStyle = pct > 0.5 ? '#44dd44' : pct > 0.25 ? '#dddd22' : '#dd2222';
+    ctx.fillRect(30, 20, Math.floor(200 * pct), 16);
+    ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 1; ctx.strokeRect(30, 20, 200, 16);
+    ctx.fillStyle = '#e8e4d0'; ctx.font = '14px VT323'; ctx.textAlign = 'left';
+    ctx.fillText(`${enemy.name} [${TYPES[enemy.typeIdx].name}]  HP: ${Math.max(0,enemy.currentHP)}/${monkeyMaxHP(enemy)}`, 30, 56);
+  }
+
+  // Draw player (left side)
+  if (player && player.currentHP > 0) {
+    drawMonkey(ctx, 150, H - 80, player, 1.2);
+    // Player HP
+    const pct = Math.max(0, player.currentHP / monkeyMaxHP(player));
+    ctx.fillStyle = '#1a1a2e'; ctx.fillRect(W - 230, H - 95, 200, 16);
+    ctx.fillStyle = pct > 0.5 ? '#44dd44' : pct > 0.25 ? '#dddd22' : '#dd2222';
+    ctx.fillRect(W - 230, H - 95, Math.floor(200 * pct), 16);
+    ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 1; ctx.strokeRect(W - 230, H - 95, 200, 16);
+    ctx.fillStyle = '#e8e4d0'; ctx.font = '14px VT323'; ctx.textAlign = 'right';
+    ctx.fillText(`${player.name}  HP: ${Math.max(0,player.currentHP)}/${monkeyMaxHP(player)}`, W - 30, H - 100);
+  }
+
+  // Party dots
+  bs.playerParty.forEach((mk, i) => {
+    ctx.fillStyle = mk.currentHP > 0 ? '#44dd44' : '#dd2222';
+    ctx.beginPath(); ctx.arc(W - 50 - i * 16, H - 60, 5, 0, Math.PI * 2); ctx.fill();
+  });
+  bs.enemyParty.forEach((mk, i) => {
+    ctx.fillStyle = mk.currentHP > 0 ? '#44dd44' : '#dd2222';
+    ctx.beginPath(); ctx.arc(50 + i * 16, H - 60, 5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Move buttons
+  if (battleActive && player && player.currentHP > 0) {
+    const movesEl = document.getElementById('battle-moves');
+    movesEl.innerHTML = '';
+    (player.moves.length > 0 ? player.moves : ['Scratch']).forEach(mv => {
+      const m = MOVES_DATA[mv]; if (!m) return;
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.innerHTML = `<span class="type-${m.type}" style="font-size:13px">[${m.type}]</span> ${mv} ${m.power ? `(${m.power})` : ''}`;
+      btn.onclick = () => { if (battleActive) executeTurn(mv); };
+      movesEl.appendChild(btn);
+    });
+    document.getElementById('battle-switch-btn').style.display = '';
+  }
+
+  document.getElementById('battle-enemy-info').textContent = `vs. ${bs.enemyName}`;
+  document.getElementById('battle-player-info').textContent = `Party: ${bs.playerParty.filter(m => m.currentHP > 0).length} alive`;
+}
+
+function showBattleSwitch() {
+  const bs = battleState; if (!bs.playerParty) return;
+  const row = document.getElementById('battle-switch-row');
+  const opts = document.getElementById('battle-switch-options');
+  const isVisible = row.style.display !== 'none' && row.style.display !== '';
+  if (isVisible) { row.style.display = 'none'; return; }
+  opts.innerHTML = '';
+  bs.playerParty.forEach((mk, i) => {
+    if (i === bs.playerIdx || mk.currentHP <= 0) return;
+    const btn = document.createElement('button');
+    btn.className = 'btn'; btn.textContent = `${mk.name} (HP:${mk.currentHP})`;
+    btn.onclick = () => {
+      bs.playerIdx = i;
+      addBattleLog(`Go, ${mk.name}!`);
+      row.style.display = 'none';
+      renderBattle();
+    };
+    opts.appendChild(btn);
+  });
+  row.style.display = opts.children.length ? '' : 'none';
+}
+
+// PvP battle handling
+function handlePvpOpponentMove(msg) {
+  pvpOpponentMove = msg.move;
+  waitingForOpponentMove = false;
+}
+
+function handlePvpBattleEnd(msg) {
+  if (!pvpMode) return;
+  const won = msg.winnerId === currentUser?.userId;
+  addBattleLog(won ? '🏆 You win the PvP battle!' : '💀 You lost the PvP battle.');
+  battleActive = false;
+  document.getElementById('battle-moves').innerHTML = `<button class="btn" onclick="showScreen('hub-screen')" style="width:100%">Return to Hub</button>`;
+}
+
+async function acceptChallenge(battleId, fromUsername) {
+  closeModal('battle-challenge-modal');
+  try {
+    const r = await fetch(SERVER_URL + '/api/battle/accept', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentUser.token },
+      body: JSON.stringify({ battleId })
+    });
+    if (r.ok) startPvpBattle(battleId, fromUsername, false);
+  } catch {}
+}
+
+function declineChallenge() { closeModal('battle-challenge-modal'); }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MULTIPLAYER SCREENS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function mpTab(tab) {
+  document.querySelectorAll('#multiplayer-screen .tab').forEach((t, i) => {
+    t.classList.toggle('active', ['online','trades','leaderboard'][i] === tab);
+  });
+  const content = document.getElementById('mp-content');
+  content.innerHTML = '<div class="text-dim">Loading...</div>';
+  if (tab === 'online') renderOnlinePlayers(content);
+  if (tab === 'trades') renderTrades(content);
+  if (tab === 'leaderboard') renderLeaderboard(content);
+}
+
+async function renderOnlinePlayers(container) {
+  try {
+    const r = await fetch(SERVER_URL + '/api/online', { headers: { 'Authorization': 'Bearer ' + currentUser.token } });
+    const players = await r.json();
+    container.innerHTML = '';
+    if (players.length === 0) { container.innerHTML = '<div class="text-dim">No other players online</div>'; return; }
+    players.forEach(p => {
+      if (p.userId === currentUser.userId) return;
+      const div = document.createElement('div'); div.className = 'player-row';
+      div.innerHTML = `<div class="online-dot"></div><span style="flex:1;font-size:18px">${p.username}</span>
+        <button class="btn" onclick="challengePlayer('${p.username}')">⚔️ Battle</button>
+        <button class="btn" onclick="openTradeOffer(null,'${p.username}')">🔄 Trade</button>`;
+      container.appendChild(div);
+    });
+  } catch { container.innerHTML = '<div class="text-dim">Could not load players</div>'; }
+}
+
+async function renderTrades(container) {
+  try {
+    const r = await fetch(SERVER_URL + '/api/trade/inbox', { headers: { 'Authorization': 'Bearer ' + currentUser.token } });
+    const trades = await r.json();
+    container.innerHTML = '';
+    if (trades.length === 0) { container.innerHTML = '<div class="text-dim">No pending trades</div>'; return; }
+    trades.forEach(t => {
+      const isSender = t.senderId === currentUser.userId;
+      const div = document.createElement('div'); div.className = 'trade-card';
+      div.innerHTML = `
+        <div class="text-gold">${isSender ? '📤 Sent to' : '📥 From'}: ${isSender ? t.targetUsername : t.senderUsername}</div>
+        <div class="text-dim" style="font-size:15px">Offering: ${t.offeredMonkeyIds.length} monkey(s) for ${t.requestedMonkeyIds.length} monkey(s)</div>
+        ${!isSender ? `<div style="display:flex;gap:6px;margin-top:6px">
+          <button class="btn success" onclick="acceptTrade('${t.tradeId}')">✓ Accept</button>
+          <button class="btn danger" onclick="declineTrade('${t.tradeId}')">✗ Decline</button>
+        </div>` : `<div class="text-dim" style="font-size:13px">Waiting for response...</div>`}`;
+      container.appendChild(div);
+    });
+  } catch { container.innerHTML = '<div class="text-dim">Could not load trades</div>'; }
+}
+
+async function renderLeaderboard(container) {
+  try {
+    const r = await fetch(SERVER_URL + '/api/leaderboard');
+    const entries = await r.json();
+    container.innerHTML = '';
+    const title = document.createElement('div'); title.className = 'section-title'; title.textContent = 'TOP 20 TRAINERS';
+    container.appendChild(title);
+    entries.forEach((e, i) => {
+      const div = document.createElement('div'); div.className = 'player-row';
+      div.innerHTML = `<span class="text-gold" style="width:24px">#${i+1}</span>
+        <span style="flex:1">${e.username}</span>
+        <span class="text-dim" style="font-size:15px">🐒${e.monkeyCount}</span>
+        <span class="text-gold" style="margin-left:12px">⭐${e.score}</span>`;
+      container.appendChild(div);
+    });
+  } catch { container.innerHTML = '<div class="text-dim">Could not load leaderboard</div>'; }
+}
+
+async function challengePlayer(username) {
+  if (!currentUser) return;
+  try {
+    const r = await fetch(SERVER_URL + '/api/battle/challenge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentUser.token },
+      body: JSON.stringify({ targetUsername: username })
+    });
+    const data = await r.json();
+    showNotification(data.message || data.error, !r.ok);
+  } catch { showNotification('Could not send challenge', true); }
+}
+
+// Trade offer UI
+let tradeTargetUsername = null;
+let tradeOfferedIds = [];
+
+function openTradeOffer(monkeyId, username) {
+  if (!currentUser) { showNotification('Login to trade!', true); return; }
+  tradeTargetUsername = username || null;
+  tradeOfferedIds = monkeyId ? [monkeyId] : [];
+
+  const content = document.getElementById('trade-modal-content');
+  content.innerHTML = `
+    <div class="form-row">
+      <label>Trade with (username)</label>
+      <input type="text" id="trade-target-input" value="${tradeTargetUsername || ''}" placeholder="username...">
+    </div>
+    <div class="section-title">YOUR MONKEYS TO OFFER (click to toggle)</div>
+    <div id="trade-offer-list" class="monkey-grid" style="max-height:200px; overflow-y:auto"></div>
+    <div class="section-title mt8">MONKEY IDs YOU WANT (comma-separated)</div>
+    <input type="text" id="trade-request-input" placeholder="mk_1,mk_2,...">
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn success" onclick="sendTradeOffer()" style="flex:1">📤 Send Offer</button>
+      <button class="btn danger" onclick="closeModal('trade-modal')" style="flex:1">Cancel</button>
+    </div>`;
+
+  const list = document.getElementById('trade-offer-list');
+  GS.monkeys.filter(m => m.status === 'alive').forEach(mk => {
+    const card = makeMonkeyCard(mk);
+    if (tradeOfferedIds.includes(mk.id)) card.style.borderColor = 'var(--accent3)';
+    card.onclick = () => {
+      if (tradeOfferedIds.includes(mk.id)) { tradeOfferedIds = tradeOfferedIds.filter(x => x !== mk.id); card.style.borderColor = ''; }
+      else { tradeOfferedIds.push(mk.id); card.style.borderColor = 'var(--accent3)'; }
+    };
+    list.appendChild(card);
+  });
+  openModal('trade-modal');
+}
+
+async function sendTradeOffer() {
+  const targetUsername = document.getElementById('trade-target-input').value.trim();
+  const requestedRaw = document.getElementById('trade-request-input').value.trim();
+  const requestedMonkeyIds = requestedRaw ? requestedRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+  if (!targetUsername) { showNotification('Enter a username!', true); return; }
+  if (tradeOfferedIds.length === 0) { showNotification('Select monkeys to offer!', true); return; }
+
+  try {
+    const r = await fetch(SERVER_URL + '/api/trade/offer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentUser.token },
+      body: JSON.stringify({ targetUsername, offeredMonkeyIds: tradeOfferedIds, requestedMonkeyIds })
+    });
+    const data = await r.json();
+    showNotification(data.message || data.error, !r.ok);
+    if (r.ok) closeModal('trade-modal');
+  } catch { showNotification('Trade failed', true); }
+}
+
+async function acceptTrade(tradeId) {
+  const r = await fetch(SERVER_URL + '/api/trade/accept', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentUser.token },
+    body: JSON.stringify({ tradeId })
+  });
+  const data = await r.json();
+  showNotification(data.message || data.error, !r.ok);
+  if (r.ok) { await loadFromCloud(); mpTab('trades'); }
+}
+
+async function declineTrade(tradeId) {
+  await fetch(SERVER_URL + '/api/trade/decline', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + currentUser.token },
+    body: JSON.stringify({ tradeId })
+  });
+  mpTab('trades');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function toggleChat() {
+  document.getElementById('chat-panel').classList.toggle('open');
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim(); if (!msg) return;
+  sendWs({ type: 'chat', message: msg });
+  appendChat(currentUser?.username || 'You', msg, true);
+  input.value = '';
+}
+
+function appendChat(from, message, isSelf = false) {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div'); div.className = 'chat-msg';
+  div.innerHTML = `<span class="from" style="${isSelf ? 'color:var(--accent3)' : ''}">${from}:</span> ${message}`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function init() {
+  loadLocal();
+  updateTopbar();
+  // Check for saved login
+  const savedUser = localStorage.getItem('monkeydex_user');
+  if (savedUser) {
+    try {
+      currentUser = JSON.parse(savedUser);
+      onLoggedIn();
+    } catch { showScreen('auth-screen'); }
+  } else {
+    showScreen('auth-screen');
+  }
+  // Enter key for auth
+  document.getElementById('auth-password').addEventListener('keydown', e => { if (e.key === 'Enter') authSubmit(); });
+}
+
+init();
+</script>
+</body>
+</html>
